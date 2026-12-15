@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Plus, Search, X } from 'lucide-react-native';
+import { Plus, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { BIOMARKER_BY_ID, BIOMARKERS, MARKER_GROUP_LABEL, rangeFor } from '@/dat
 import type { LabResult } from '@/domain/model';
 import { formatRange, GROUP_ORDER, normaliseQuery, parseRange } from '@/features/health/labs';
 import { useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField } from '@/ui/controls';
+import { Button, Chip, Field, num, NumberField, SearchField, TextAction } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { isValidDay, DateField } from '@/ui/pickers';
@@ -109,7 +109,7 @@ export default function AddLabs() {
                   hint="Used instead of the typical range for this result."
                 />
               ) : (
-                <Button title="Add range from report" kind="ghost" small onPress={() => patch(r.markerId, { showRange: true })} style={{ alignSelf: 'flex-start', marginTop: -space.xs, marginLeft: -space.md }} />
+                <TextAction title="Add range from report" tone="accent" onPress={() => patch(r.markerId, { showRange: true })} style={{ alignSelf: 'flex-start', marginBottom: space.sm }} />
               )}
             </Card>
           );
@@ -117,7 +117,7 @@ export default function AddLabs() {
 
         {picking ? (
           <Card>
-            <Field value={q} onChangeText={setQ} placeholder="Search markers" suffix={<Search size={18} color={c.inkFaint} />} />
+            <SearchField value={q} onChangeText={setQ} placeholder="Search markers" style={{ marginBottom: space.md }} />
             {groups.length === 0 ? (
               <T tone="soft" style={{ marginBottom: space.md }}>
                 No marker matches “{q.trim()}”.
@@ -125,7 +125,7 @@ export default function AddLabs() {
             ) : (
               groups.map(({ group, items }) => (
                 <View key={group} style={{ marginBottom: space.md }}>
-                  <T variant="micro" tone="soft" style={{ marginBottom: space.sm }}>
+                  <T variant="micro" tone="faint" style={{ marginBottom: space.sm }}>
                     {MARKER_GROUP_LABEL[group]}
                   </T>
                   <HStack wrap>
@@ -136,10 +136,10 @@ export default function AddLabs() {
                 </View>
               ))
             )}
-            {rows.length > 0 ? <Button title="Done" kind="secondary" small onPress={() => setPicking(false)} style={{ alignSelf: 'flex-start' }} /> : null}
+            {rows.length > 0 ? <Button title="Done" kind="secondary" onPress={() => setPicking(false)} /> : null}
           </Card>
         ) : (
-          <Button title="Add marker" kind="ghost" small icon={<Plus size={16} color={c.accent} />} onPress={() => setPicking(true)} style={{ alignSelf: 'flex-start' }} />
+          <Button title="Add marker" kind="secondary" icon={<Plus size={16} color={c.ink} />} onPress={() => setPicking(true)} />
         )}
       </Section>
 

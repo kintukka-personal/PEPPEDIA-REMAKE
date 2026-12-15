@@ -12,7 +12,7 @@ import { healthSupported } from '@/lib/health';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
 import { Bars, Ring } from '@/ui/charts';
-import { Button, Segmented } from '@/ui/controls';
+import { RangeTabs, TextAction } from '@/ui/controls';
 import { EmptyState, Stat } from '@/ui/feedback';
 import { Card, HStack, IconButton, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -83,12 +83,14 @@ export default function ActivityScreen() {
         <HStack style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <T variant="micro" tone="faint">
-              Today
+              Steps today
             </T>
             <T variant="metric" style={{ fontSize: 34, lineHeight: 40 }}>
               {today.steps === null ? '—' : whole(today.steps)}
             </T>
-            <T tone="soft">steps of {STEP_GOAL.toLocaleString('en-US')}</T>
+            <T variant="small" tone="faint">
+              Goal {STEP_GOAL.toLocaleString('en-US')}
+            </T>
           </View>
           <Ring value={Math.min(1, (today.steps ?? 0) / STEP_GOAL)} size={72} label={`${Math.round(((today.steps ?? 0) / STEP_GOAL) * 100)}%`} />
         </HStack>
@@ -99,14 +101,14 @@ export default function ActivityScreen() {
         </HStack>
       </Card>
 
-      <Segmented
+      <RangeTabs
         value={span}
         onChange={setSpan}
         options={[
-          { value: '7', label: '7 days' },
-          { value: '30', label: '30 days' },
+          { value: '7', label: '7D' },
+          { value: '30', label: '30D' },
         ]}
-        style={{ marginBottom: space.lg }}
+        style={{ marginBottom: space.md }}
       />
 
       <Section title="Steps">
@@ -129,7 +131,7 @@ export default function ActivityScreen() {
 
       <Section title="Workouts · 30 days">
         {sessions.length === 0 ? (
-          <T tone="soft">No workouts recorded. Sessions you track in Google Fit or on a watch appear here.</T>
+          <T tone="faint">No workouts in the last 30 days</T>
         ) : (
           <Card style={{ paddingVertical: space.xs }}>
             {sessions.slice(0, 25).map((w, i) => {
@@ -158,11 +160,11 @@ export default function ActivityScreen() {
         <Card style={{ marginTop: space.md }} onPress={() => router.push('/settings')}>
           <HStack gap={space.md}>
             <Link2 size={18} color={c.accent} />
-            <T style={{ flex: 1 }}>Connect Google Fit through Health Connect to keep this up to date automatically.</T>
+            <T style={{ flex: 1 }}>Connect Health Connect to sync automatically</T>
           </HStack>
         </Card>
       ) : (
-        <Button title="Sleep, heart rate and weight" kind="ghost" small onPress={() => router.push('/vitals?kind=sleep')} style={{ alignSelf: 'center', marginTop: space.md }} />
+        <TextAction title="Sleep, heart rate and weight" onPress={() => router.push('/vitals?kind=sleep')} style={{ alignSelf: 'center', marginTop: space.md }} />
       )}
     </Screen>
   );

@@ -72,3 +72,13 @@ export function parseRange(input: string): { low?: number; high?: number } | nul
   if (m) return { low: Number(m[1]) };
   return null;
 }
+
+/** Axis bounds for a range band: the reference range plus every value, with a margin either side. */
+export function bandSpan(range: { low?: number; high?: number }, values: number[]): { min: number; max: number } | null {
+  const pts = [range.low, range.high, ...values].filter((v): v is number => v !== undefined && Number.isFinite(v));
+  if (range.low === undefined && range.high === undefined) return null;
+  const lo = Math.min(...pts);
+  const hi = Math.max(...pts);
+  const pad = Math.max((hi - lo) * 0.25, Math.abs(hi) * 0.05, 1e-6);
+  return { min: Math.max(0, lo - pad), max: hi + pad };
+}

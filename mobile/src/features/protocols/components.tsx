@@ -2,15 +2,15 @@ import { format } from 'date-fns';
 import { router } from 'expo-router';
 import { ChevronDown, ChevronUp, ExternalLink, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { getCompound, ROUTE_LABEL } from '@/data/library';
+import { getCompound, ROUTE_LABEL, ROUTE_SHORT } from '@/data/library';
 import { SOURCE_BLURB, SOURCE_LABEL } from '@/data/protocols';
-import type { ProtocolSource, ProtocolTemplate } from '@/data/types';
+import type { ProtocolSource, ProtocolTemplate, Route } from '@/data/types';
 import { formatAmount } from '@/domain/units';
 import { openLink } from '@/lib/links';
 import { nextColor, uid, useStore } from '@/store';
-import { Button, tap } from '@/ui/controls';
+import { Button, Segmented, tap, TileGroup } from '@/ui/controls';
 import { Badge, type BadgeTone } from '@/ui/feedback';
 import { Card, HStack } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -82,10 +82,11 @@ export function TemplateCard({ template: t, defaultOpen = false, showCompounds =
           tap();
           setOpen(!open);
         }}>
-        <HStack wrap style={{ marginBottom: space.sm }}>
+        <HStack wrap gap={space.md} style={{ marginBottom: space.sm }}>
           <SourceBadge source={t.source} />
-          {KIND_LABEL[t.kind] ? <Badge label={KIND_LABEL[t.kind]!} /> : null}
-          <Badge label={ROUTE_LABEL[t.route]} />
+          <T variant="small" tone="faint">
+            {[KIND_LABEL[t.kind], ROUTE_LABEL[t.route]].filter(Boolean).join(' · ')}
+          </T>
         </HStack>
         <HStack style={{ alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>
@@ -158,18 +159,23 @@ export function TemplateOption({ template: t, selected, onPress }: { template: P
         onPress();
       }}
       style={({ pressed }) => [
-        { borderWidth: selected ? 2 : 1, borderColor: selected ? c.accent : c.border, borderRadius: 14, padding: space.md, marginBottom: space.sm, backgroundColor: c.surface },
+        { borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth, borderColor: selected ? c.accent : c.border, borderRadius: 12, padding: space.md, marginBottom: space.sm, backgroundColor: selected ? c.accentSoft : c.surface },
         pressed && { opacity: 0.7 },
       ]}>
-      <HStack style={{ marginBottom: 4 }}>
-        <SourceBadge source={t.source} />
-        <T variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
-          {t.name}
-        </T>
-      </HStack>
-      <T variant="small" tone="soft">
+      <T variant="bodyStrong" numberOfLines={1} style={{ marginBottom: 4 }}>
+        {t.name}
+      </T>
+      <SourceBadge source={t.source} />
+      <T variant="small" tone="soft" style={{ marginTop: 4 }}>
         {summaryLine(t)}
       </T>
     </Pressable>
   );
+}
+
+/** Route choice: a segmented control for up to three routes, equal tiles beyond that. */
+export function RouteChoice({ routes, value, onChange }: { routes: Route[]; value: Route; onChange: (r: Route) => void }) {
+  const options = routes.map((r) => ({ value: r, label: ROUTE_SHORT[r] }));
+  if (routes.length <= 3) return <Segmented value={value} onChange={onChange} options={options} style={{ marginBottom: space.md }} />;
+  return <TileGroup value={value} onChange={onChange} options={options} columns={Math.min(routes.length, 5)} />;
 }

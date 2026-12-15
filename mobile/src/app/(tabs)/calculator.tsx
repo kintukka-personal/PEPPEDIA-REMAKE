@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Boxes, ChevronDown, ChevronUp, Plus, X } from 'lucide-react-native';
+import { Boxes, ChevronDown, ChevronUp, Droplet, Droplets, FlaskConical, Layers, Plus, X } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -10,8 +10,8 @@ import { convertAmount, formatAmount, SYRINGES, trim, UNITS_PER_ML } from '@/dom
 import { unitsText } from '@/features/inventory/format';
 import { AmountInput, DrawReadout, QuickChips, SyringeChips } from '@/features/inventory/ui';
 import { useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, Segmented } from '@/ui/controls';
-import { Dot, Notice, Stat } from '@/ui/feedback';
+import { Button, Chip, Field, num, NumberField, Segmented, TileGroup } from '@/ui/controls';
+import { Notice, Stat } from '@/ui/feedback';
 import { Card, Gap, HStack, IconButton, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
@@ -114,9 +114,6 @@ function ReconstitutePanel({ syringe, picker, active }: PanelProps) {
 
   return (
     <>
-      <T tone="soft" style={{ marginBottom: space.lg }}>
-        A powder vial mixed with bacteriostatic water.
-      </T>
       {mine.length ? (
         <View style={{ marginBottom: space.lg }}>
           <T variant="smallStrong" tone="soft" style={{ marginBottom: space.sm }}>
@@ -176,7 +173,7 @@ function ReconstitutePanel({ syringe, picker, active }: PanelProps) {
           <View style={{ flex: 1 }}>
             <T variant="bodyStrong">Solve for water</T>
             <T variant="small" tone="soft">
-              Pick the syringe reading you want per dose and see how much water gives it.
+              Choose the units per dose; get the water
             </T>
           </View>
           {solveOpen ? <ChevronUp size={18} color={c.inkFaint} /> : <ChevronDown size={18} color={c.inkFaint} />}
@@ -196,7 +193,7 @@ function ReconstitutePanel({ syringe, picker, active }: PanelProps) {
                   </T>
                 ) : null}
                 <T variant="small" tone="faint" style={{ marginTop: space.xs }}>
-                  Check that the vial can hold this volume.
+                  Check the vial holds this volume.
                 </T>
                 <Button title={`Use ${trim(solved, 2)} mL`} kind="secondary" small onPress={() => setWater(trim(solved, 2))} style={{ alignSelf: 'flex-start', marginTop: space.md }} />
               </>
@@ -239,9 +236,6 @@ function PremixedPanel({ syringe, picker, active }: PanelProps) {
 
   return (
     <>
-      <T tone="soft" style={{ marginBottom: space.lg }}>
-        A vial or pen whose strength is printed on the label.
-      </T>
       <T variant="smallStrong" tone="soft" style={{ marginBottom: 6 }}>
         Label shows
       </T>
@@ -310,9 +304,6 @@ function OilPanel({ syringe, picker, active }: PanelProps) {
 
   return (
     <>
-      <T tone="soft" style={{ marginBottom: space.lg }}>
-        An oil-based vial dosed as a weekly total split across injections.
-      </T>
       <NumberField label="Concentration" value={conc} onChangeText={setConc} placeholder="Printed on the vial" suffix="mg/mL" style={{ marginBottom: space.sm }} />
       <QuickChips values={[100, 200, 250]} suffix="mg/mL" current={conc} onPick={setConc} />
       <NumberField label="Vial volume" value={vialMl} onChangeText={setVialMl} suffix="mL" style={{ marginBottom: space.sm }} />
@@ -370,9 +361,6 @@ function BlendPanel({ syringe, picker, active }: PanelProps) {
 
   return (
     <>
-      <T tone="soft" style={{ marginBottom: space.lg }}>
-        Several compounds in one vial. The dose is set on the first component; the others follow in proportion.
-      </T>
       {rows.map((r, i) => (
         <View key={i}>
           <HStack style={{ marginBottom: 6 }}>
@@ -485,14 +473,14 @@ export default function CalculatorScreen() {
           <Boxes size={18} color={c.ink} />
         </IconButton>
       }>
-      <Segmented
+      <TileGroup
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'reconstitute', label: 'Powder' },
-          { value: 'premixed', label: 'Pre-mixed' },
-          { value: 'oil', label: 'Oil' },
-          { value: 'blend', label: 'Blend' },
+          { value: 'reconstitute', label: 'Powder', sub: 'Add water', icon: FlaskConical },
+          { value: 'premixed', label: 'Pre-mixed', sub: 'Pen or vial', icon: Droplet },
+          { value: 'oil', label: 'Oil', sub: 'Weekly split', icon: Droplets },
+          { value: 'blend', label: 'Blend', sub: 'Several in one', icon: Layers },
         ]}
         style={{ marginBottom: space.xl }}
       />
@@ -510,12 +498,9 @@ export default function CalculatorScreen() {
         <BlendPanel syringe={syringe} picker={picker} active={mode === 'blend'} />
       </View>
 
-      <HStack style={{ marginTop: space.xl, justifyContent: 'center' }}>
-        <Dot color={c.inkFaint} size={4} />
-        <T variant="small" tone="faint" style={{ flexShrink: 1 }}>
-          U-100 insulin syringes: 100 units = 1 mL. Every result updates as you type.
-        </T>
-      </HStack>
+      <T variant="small" tone="faint" center style={{ marginTop: space.xl }}>
+        U-100 insulin syringe · 100 units = 1 mL
+      </T>
     </Screen>
   );
 }

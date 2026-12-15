@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowUp, Sparkles } from 'lucide-react-native';
+import { ArrowUp, ArrowUpRight, Sparkles } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -7,8 +7,8 @@ import { getCompound } from '@/data/library';
 import { askServer, offlineAnswer, type ChatMessage } from '@/lib/ask';
 import { useStore } from '@/store';
 import { Chip } from '@/ui/controls';
-import { Notice } from '@/ui/feedback';
-import { Screen } from '@/ui/layout';
+import { Dot, Notice } from '@/ui/feedback';
+import { HStack, Screen } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { fonts, radius, space, useTheme } from '@/ui/theme';
 
@@ -82,12 +82,22 @@ export default function AskScreen() {
             <T variant="title" style={{ marginBottom: 4 }}>
               Ask about any compound
             </T>
-            <T tone="soft" style={{ marginBottom: space.lg }}>
-              {endpoint ? 'Answers come from Claude via your Ask server, grounded in the library and its labelled protocols.' : 'Answers come from the on-device library. Add an Ask server in Settings for conversational answers.'}
-            </T>
-            <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-              {SUGGESTIONS.map((s) => (
-                <Chip key={s} label={s} onPress={() => send(s)} />
+            <HStack gap={space.sm} style={{ marginBottom: space.xl }}>
+              <Dot color={endpoint ? c.positive : c.inkFaint} size={7} />
+              <T variant="small" tone="faint">
+                {endpoint ? 'Ask server · grounded in the library' : 'On-device library'}
+              </T>
+            </HStack>
+            <View style={[styles.suggest, { borderColor: c.border, backgroundColor: c.surface }]}>
+              {SUGGESTIONS.map((q, i) => (
+                <Pressable
+                  key={q}
+                  accessibilityRole="button"
+                  onPress={() => send(q)}
+                  style={({ pressed }) => [styles.suggestRow, i < SUGGESTIONS.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }, pressed && { opacity: 0.6 }]}>
+                  <T style={{ flex: 1 }}>{q}</T>
+                  <ArrowUpRight size={16} color={c.inkFaint} />
+                </Pressable>
               ))}
             </View>
           </View>
@@ -125,9 +135,11 @@ export default function AskScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg },
+  hero: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg },
   bubble: { maxWidth: '88%', padding: space.md, borderRadius: radius.lg, marginBottom: space.md },
   composer: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  input: { flex: 1, minHeight: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, fontSize: 16, outlineStyle: 'none' } as never,
-  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: 44, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, fontSize: 16, outlineStyle: 'none' } as never,
+  suggest: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingHorizontal: space.lg },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  send: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

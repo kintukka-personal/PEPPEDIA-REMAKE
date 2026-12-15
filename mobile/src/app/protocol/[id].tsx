@@ -1,6 +1,6 @@
 import { addDays, addWeeks, format, subDays } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pencil } from 'lucide-react-native';
+import { Check, ChevronRight, Pencil } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
@@ -18,8 +18,8 @@ import { whenLabel } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
 import { LevelsChart, Ring } from '@/ui/charts';
-import { Button } from '@/ui/controls';
-import { Badge, EmptyState, Notice, Stat } from '@/ui/feedback';
+import { Button, TextAction } from '@/ui/controls';
+import { Badge, EmptyState, Facts, Notice, Stat } from '@/ui/feedback';
 import { Card, HStack, IconButton, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
@@ -83,9 +83,14 @@ export default function ProtocolDetail() {
         </IconButton>
       }
       footer={p.status === 'active' ? <Button title="Log a dose" onPress={() => router.push(`/log?protocolId=${p.id}`)} /> : undefined}>
-      <HStack style={{ marginBottom: space.sm }}>
-        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: p.color }} />
+      <HStack gap={space.md} style={{ marginBottom: space.sm }}>
+        <View style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: p.color }} />
         <Badge label={p.status === 'active' ? 'Active' : p.status === 'paused' ? 'Paused' : 'Completed'} tone={p.status === 'active' ? 'positive' : 'neutral'} />
+        {step !== null && p.titration ? (
+          <T variant="smallStrong" tone="accent">
+            Step {step + 1} of {p.titration.length}
+          </T>
+        ) : null}
       </HStack>
       <T variant="display">{formatAmount(doseOn(p, now), true)}</T>
       <T tone="soft" style={{ marginBottom: space.xl }}>
@@ -109,10 +114,15 @@ export default function ProtocolDetail() {
         </Card>
       ) : p.route !== 'oral' ? (
         <Card onPress={() => router.push(`/protocol/form?id=${p.id}`)} style={{ marginBottom: space.md }}>
-          <T variant="bodyStrong">Add the vial to see units per dose</T>
-          <T variant="small" tone="soft">
-            Edit the protocol and describe the vial and syringe; every dose then shows exactly what to draw.
-          </T>
+          <HStack>
+            <View style={{ flex: 1 }}>
+              <T variant="bodyStrong">Add the vial</T>
+              <T variant="small" tone="soft">
+                See exactly what to draw for every dose
+              </T>
+            </View>
+            <ChevronRight size={18} color={c.inkFaint} />
+          </HStack>
         </Card>
       ) : null}
 
@@ -135,7 +145,7 @@ export default function ProtocolDetail() {
               const current = s.i === step;
               return (
                 <View key={s.i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, gap: space.md, borderBottomWidth: s.i < steps.length - 1 ? 1 : 0, borderBottomColor: c.border }}>
-                  <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: current ? p.color : c.surfaceAlt }}>
+                  <View style={{ width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: current ? p.color : c.surfaceAlt, opacity: step !== null && s.i < step ? 0.5 : 1 }}>
                     <T variant="smallStrong" style={{ color: current ? '#fff' : c.inkSoft }}>
                       {s.i + 1}
                     </T>
@@ -152,7 +162,7 @@ export default function ProtocolDetail() {
                       {format(s.start, 'd MMM')} – {s.i === steps.length - 1 ? 'onward' : format(s.end, 'd MMM')} · {s.weeks} wk
                     </T>
                   </View>
-                  {current ? <Badge label="Now" tone="accent" /> : null}
+                  {current ? <Badge label="Now" tone="accent" /> : step !== null && s.i < step ? <Check size={16} color={c.inkFaint} /> : null}
                 </View>
               );
             })}
@@ -169,25 +179,37 @@ export default function ProtocolDetail() {
             </T>
           </Card>
         ) : (
-          <Notice>{compound?.pk ? 'Log a dose to see the estimated level.' : 'No reliable human half-life data, so no level estimate.'}</Notice>
+          <T tone="faint">{compound?.pk ? 'Log a dose to see the estimated level.' : 'No reliable human half-life data, so no level estimate.'}</T>
         )}
       </Section>
 
       <Section title="Supply">
         {inv ? (
-          <Card onPress={() => router.push(`/inventory/${inv.id}`)}>
-            <T variant="bodyStrong">{inv.name}</T>
-            <T variant="small" tone="soft">
-              {f?.dosesLeft != null ? `${f.dosesLeft} doses left` : 'Doses left unknown'}
-              {f?.runsOutOn ? ` · runs out about ${format(f.runsOutOn, 'd MMM')}` : ''}
-            </T>
+          <Card onPress={() => router.push(`/inventory/${inv.id}`)} style={{ paddingVertical: space.xs }}>
+            <Facts
+              items={[
+                { label: 'Vial', value: inv.name },
+                { label: 'Doses left', value: f?.dosesLeft != null ? String(f.dosesLeft) : '—', tone: f?.daysLeft != null && f.daysLeft <= 14 ? 'warn' : undefined },
+                ...(f?.runsOutOn ? [{ label: 'Runs out', value: `About ${format(f.runsOutOn, 'd MMM')}` }] : []),
+              ]}
+            />
           </Card>
         ) : (
-          <Notice>No vial linked. Edit the protocol to link inventory and get run-out forecasts.</Notice>
+          <Card onPress={() => router.push(`/protocol/form?id=${p.id}`)}>
+            <HStack>
+              <View style={{ flex: 1 }}>
+                <T variant="bodyStrong">Link a vial</T>
+                <T variant="small" tone="soft">
+                  Get run-out forecasts
+                </T>
+              </View>
+              <ChevronRight size={18} color={c.inkFaint} />
+            </HStack>
+          </Card>
         )}
       </Section>
 
-      <Section title="Recent doses" action={history.length > 8 ? <Button title="All" kind="ghost" small onPress={() => router.push('/history')} /> : undefined}>
+      <Section title="Recent doses" action={history.length > 8 ? <TextAction title="See all" tone="accent" onPress={() => router.push('/history')} style={{ minHeight: 24 }} /> : undefined}>
         {history.length === 0 ? (
           <T tone="soft">No doses logged yet.</T>
         ) : (

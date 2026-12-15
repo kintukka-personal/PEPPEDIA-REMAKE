@@ -11,7 +11,7 @@ export const palettes = {
     border: '#E2DFD7',
     ink: '#15171A',
     inkSoft: '#5B6068',
-    inkFaint: '#8E939A',
+    inkFaint: '#6F747B',
     accent: '#0F766E',
     accentInk: '#FFFFFF',
     accentSoft: '#D9EFEB',
@@ -23,6 +23,10 @@ export const palettes = {
     positiveSoft: '#DDF2E4',
     violet: '#5B4FCF',
     violetSoft: '#ECEAFD',
+    sky: '#0E7490',
+    skySoft: '#DDF1F6',
+    /** Recessed track behind tabs and segmented controls. */
+    track: '#E6E4DE',
     overlay: 'rgba(21,23,26,0.4)',
   },
   dark: {
@@ -32,7 +36,7 @@ export const palettes = {
     border: '#2A2F34',
     ink: '#F1F2F3',
     inkSoft: '#A9AFB6',
-    inkFaint: '#737A82',
+    inkFaint: '#8B9097',
     accent: '#2DD4BF',
     accentInk: '#06201D',
     accentSoft: '#123430',
@@ -44,6 +48,9 @@ export const palettes = {
     positiveSoft: '#123321',
     violet: '#A5A0FF',
     violetSoft: '#24224A',
+    sky: '#67E8F9',
+    skySoft: '#0F2E35',
+    track: '#08090B',
     overlay: 'rgba(0,0,0,0.6)',
   },
 } as const;
@@ -51,7 +58,8 @@ export const palettes = {
 export type Palette = { [K in keyof typeof palettes.light]: string };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
+/** sm: fields, chips and tiles (square-ish). md: buttons. lg: cards. pill: the one main action. */
+export const radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
 
 export const fonts = {
   regular: 'Inter_400Regular',

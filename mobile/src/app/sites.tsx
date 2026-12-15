@@ -11,7 +11,7 @@ import { relativeDays } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
 import { BodyMap, type SiteMarker } from '@/ui/body-map';
-import { Button, Segmented } from '@/ui/controls';
+import { Segmented, TextAction } from '@/ui/controls';
 import { Badge, Dot } from '@/ui/feedback';
 import { Card, HStack, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -27,6 +27,11 @@ function heatFor(lastAt: number | null, now: number): SiteMarker['heat'] {
   if (age <= 3 * DAY) return 3;
   if (age <= 7 * DAY) return 2;
   return 1;
+}
+
+function freshness(lastAt: number | null, now: number): { word: string; tone: 'warn' | 'accent' | 'positive' | 'neutral' } {
+  const h = heatFor(lastAt, now);
+  return h === 3 ? { word: 'Resting', tone: 'warn' } : h === 2 ? { word: 'Recovering', tone: 'accent' } : h === 1 ? { word: 'Ready', tone: 'positive' } : { word: 'Unused', tone: 'neutral' };
 }
 
 function lastUsedLine(use: SiteUse | undefined, now: Date): string {
@@ -77,10 +82,10 @@ export default function SitesScreen() {
   };
 
   const legend: { color: string; label: string }[] = [
-    { color: c.warn, label: 'Last 3 days' },
-    { color: c.accent, label: 'Last 7 days' },
-    { color: `${c.accent}73`, label: 'Older' },
-    { color: c.inkFaint, label: 'Not used' },
+    { color: c.warn, label: 'Resting' },
+    { color: c.accent, label: 'Recovering' },
+    { color: `${c.accent}73`, label: 'Ready' },
+    { color: c.inkFaint, label: 'Unused' },
   ];
 
   return (
@@ -103,6 +108,7 @@ export default function SitesScreen() {
             { value: 'front', label: 'Front' },
             { value: 'back', label: 'Back' },
           ]}
+          track
           style={{ alignSelf: 'center', width: 200, marginBottom: space.md }}
         />
         <BodyMap height={400} view={view} markers={markers} allowed={allowed} suggested={suggested?.id} selected={selected} onSelect={(id) => setSelected(id === selected ? null : id)} />
@@ -132,20 +138,16 @@ export default function SitesScreen() {
               <T variant="small" tone="soft" style={{ marginTop: 2 }}>
                 {lastUsedLine(selectedUse, now)}
               </T>
-              <T variant="small" tone="soft">
-                {selectedUse && selectedUse.count > 0 ? `Used ${selectedUse.count} time${selectedUse.count === 1 ? '' : 's'} in your log` : 'No injections logged here'}
+              <T variant="small" tone="faint">
+                {[selectedSite.routes.map((r) => ROUTE_SHORT[r]).join(' · '), selectedUse && selectedUse.count > 0 ? `${selectedUse.count} logged` : null].filter(Boolean).join(' · ')}
               </T>
             </View>
-            <HStack gap={4}>
-              {selectedSite.routes.map((r) => (
-                <Badge key={r} label={ROUTE_SHORT[r]} tone={r === route ? 'accent' : 'neutral'} />
-              ))}
-            </HStack>
+            <Badge label={freshness(selectedUse?.lastAt ?? null, nowMs).word} tone={freshness(selectedUse?.lastAt ?? null, nowMs).tone} />
           </HStack>
         </Card>
       ) : (
         <T variant="small" tone="faint" center style={{ marginBottom: space.xxl }}>
-          Tap a site to see when it was last used.
+          Tap a site
         </T>
       )}
 
@@ -159,10 +161,10 @@ export default function SitesScreen() {
               <View style={{ flex: 1 }}>
                 <T variant="bodyStrong">{suggested.label}</T>
                 <T variant="small" tone="soft">
-                  {suggestedUse?.lastAt ? `Least recently used ${ROUTE_SHORT[route]} site · last used ${relativeDays(new Date(suggestedUse.lastAt), now)}` : 'Not used yet'}
+                  {suggestedUse?.lastAt ? `Last used ${relativeDays(new Date(suggestedUse.lastAt), now)}` : 'Not used yet'}
                 </T>
               </View>
-              {selected !== suggested.id ? <Button title="Show" kind="ghost" small onPress={() => show(suggested.id)} /> : null}
+              {selected !== suggested.id ? <TextAction title="Show" tone="accent" onPress={() => show(suggested.id)} /> : null}
             </HStack>
           </Card>
         ) : (
@@ -172,7 +174,7 @@ export default function SitesScreen() {
 
       <Section title="Recent injections">
         {recent.length === 0 ? (
-          <T tone="soft">Injections logged with a site appear here.</T>
+          <T tone="faint">Injections logged with a site appear here</T>
         ) : (
           <Card style={{ paddingVertical: space.xs }}>
             {recent.map((l, i) => {
@@ -202,7 +204,7 @@ export default function SitesScreen() {
       <HStack style={{ justifyContent: 'center' }}>
         <Dot color={c.inkFaint} size={4} />
         <T variant="small" tone="faint" style={{ flexShrink: 1 }}>
-          Rotate sites to reduce irritation and lipohypertrophy.
+          Rotate sites to reduce irritation and lipohypertrophy
         </T>
       </HStack>
     </Screen>

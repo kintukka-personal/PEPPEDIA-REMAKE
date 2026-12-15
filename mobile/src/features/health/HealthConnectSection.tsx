@@ -6,8 +6,8 @@ import { View } from 'react-native';
 import { connectHealth, healthSupported, openHealthSettings, READ_LABELS } from '@/lib/health';
 import { openLink } from '@/lib/links';
 import { useStore } from '@/store';
-import { Button, ToggleRow } from '@/ui/controls';
-import { Notice } from '@/ui/feedback';
+import { Button, TextAction, ToggleRow } from '@/ui/controls';
+import { Dot, Notice } from '@/ui/feedback';
 import { Card, HStack, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
@@ -65,7 +65,12 @@ export function HealthConnectSection() {
   return (
     <Section title="Google Fit · Health Connect">
       {!healthSupported ? (
-        <Notice>Health Connect sync runs in the Android app. Google Fit data shows up here once you open Titra on your phone.</Notice>
+        <HStack gap={space.sm}>
+          <Dot color={c.inkFaint} size={7} />
+          <T variant="small" tone="faint" style={{ flexShrink: 1 }}>
+            Runs in the Android app
+          </T>
+        </HStack>
       ) : status === 'unavailable' || status === 'needs-update' ? (
         <Notice tone="warn" title={status === 'needs-update' ? 'Health Connect needs an update' : 'Health Connect is not available'}>
           {status === 'needs-update' ? 'Update Health Connect from Google Play, then come back.' : 'Health Connect is built into Android 14 and later. On older versions, install it from Google Play.'}
@@ -76,7 +81,7 @@ export function HealthConnectSection() {
             <ToggleRow title="Sync with Health Connect" subtitle={READ_LABELS.join(', ') + '.'} value={settings.healthSync} onChange={enable} />
             <ToggleRow
               title="Write back"
-              subtitle="Weight, body fat and blood pressure you log in Titra also go to Health Connect, so Google Fit sees them."
+              subtitle="Send weight, body fat and blood pressure back"
               value={settings.healthWriteBack}
               onChange={enableWriteBack}
             />
@@ -87,7 +92,7 @@ export function HealthConnectSection() {
                 <View style={{ flex: 1 }}>
                   <T variant="bodyStrong">{syncing ? 'Syncing…' : settings.healthLastSync ? `Synced ${formatDistanceToNow(new Date(settings.healthLastSync), { addSuffix: true })}` : 'Not synced yet'}</T>
                   {last && !syncing ? (
-                    <T variant="small" tone="soft">
+                    <T variant="small" tone="faint">
                       {last.added} new, {last.updated} updated{last.missing.length ? ` · not allowed: ${last.missing.join(', ')}` : ''}
                     </T>
                   ) : null}
@@ -99,23 +104,22 @@ export function HealthConnectSection() {
                   {error}
                 </T>
               ) : null}
-              <HStack wrap style={{ marginTop: space.md }}>
-                <Button title="Manage access" kind="ghost" small onPress={openHealthSettings} />
+              <HStack wrap style={{ marginTop: space.md, gap: space.xl }}>
+                <TextAction title="Manage access" tone="accent" onPress={openHealthSettings} />
                 {confirmClear ? (
                   <>
-                    <Button
+                    <TextAction
                       title="Remove synced records"
-                      kind="danger"
-                      small
+                      tone="danger"
                       onPress={() => {
                         clearSynced();
                         setConfirmClear(false);
                       }}
                     />
-                    <Button title="Cancel" kind="ghost" small onPress={() => setConfirmClear(false)} />
+                    <TextAction title="Cancel" onPress={() => setConfirmClear(false)} />
                   </>
                 ) : (
-                  <Button title="Remove synced records" kind="ghost" small onPress={() => setConfirmClear(true)} />
+                  <TextAction title="Remove synced records" onPress={() => setConfirmClear(true)} />
                 )}
               </HStack>
             </Card>
@@ -137,7 +141,7 @@ export function HealthConnectSection() {
                 </T>
               </HStack>
             ))}
-            <Button title="Health Connect on Google Play" kind="ghost" small onPress={() => openLink(HEALTH_CONNECT_PLAY)} style={{ alignSelf: 'flex-start' }} />
+            <TextAction title="Health Connect on Google Play" tone="accent" onPress={() => openLink(HEALTH_CONNECT_PLAY)} style={{ alignSelf: 'flex-start', marginTop: space.xs }} />
           </Card>
         </>
       )}

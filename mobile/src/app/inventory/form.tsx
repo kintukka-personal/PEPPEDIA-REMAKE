@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ImagePlus, Plus, X } from 'lucide-react-native';
+import { Droplet, Droplets, FlaskConical, ImagePlus, Pill, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { matchCompound } from '@/features/inventory/format';
 import { pickPhoto } from '@/features/inventory/photo';
 import { AmountInput, QuickChips, Thumb } from '@/features/inventory/ui';
 import { uid, useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, Segmented } from '@/ui/controls';
+import { Button, Chip, Field, num, NumberField, Segmented, TextAction, TileGroup } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker, DateField, isValidDay } from '@/ui/pickers';
@@ -276,7 +276,7 @@ export default function InventoryFormScreen() {
             ))}
           </HStack>
           <T variant="small" tone="faint">
-            Fills every component at the amounts vendors sell. Adjust to match your label.
+            Fills every component; match it to your label.
           </T>
         </Section>
       ) : null}
@@ -285,18 +285,18 @@ export default function InventoryFormScreen() {
         {primary.picking ? (
           <>
             <CompoundPicker onPick={onPick(0)} onCustom={onCustom(0)} />
-            {primary.name ? <Button title="Cancel" kind="ghost" small onPress={() => updateDraft(0, { picking: false })} style={{ alignSelf: 'flex-start' }} /> : null}
+            {primary.name ? <TextAction title="Cancel" onPress={() => updateDraft(0, { picking: false })} style={{ alignSelf: 'center' }} /> : null}
           </>
         ) : (
           <Card>
             <HStack style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
                 <T variant="heading">{primary.name}</T>
-                <T variant="small" tone="soft">
-                  {primaryCompound ? primaryCompound.summary : 'Custom compound — not in the library.'}
+                <T variant="small" tone="faint" numberOfLines={2}>
+                  {primaryCompound ? primaryCompound.summary : 'Custom compound'}
                 </T>
               </View>
-              <Button title="Change" kind="ghost" small onPress={() => updateDraft(0, { picking: true })} />
+              <TextAction title="Change" tone="accent" onPress={() => updateDraft(0, { picking: true })} />
             </HStack>
           </Card>
         )}
@@ -305,17 +305,18 @@ export default function InventoryFormScreen() {
       {!primary.picking && (
         <>
           <Section title="Form">
-            <Segmented
+            <TileGroup
               value={form}
               onChange={changeForm}
+              columns={4}
               options={[
-                { value: 'powder', label: 'Powder' },
-                { value: 'solution', label: 'Solution' },
-                { value: 'oil', label: 'Oil' },
-                { value: 'oral', label: 'Oral' },
+                { value: 'powder', label: 'Powder', icon: FlaskConical },
+                { value: 'solution', label: 'Solution', icon: Droplet },
+                { value: 'oil', label: 'Oil', icon: Droplets },
+                { value: 'oral', label: 'Oral', icon: Pill },
               ]}
             />
-            <T variant="small" tone="soft" style={{ marginTop: space.sm }}>
+            <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
               {FORM_HINT[form]}
             </T>
           </Section>
@@ -330,8 +331,8 @@ export default function InventoryFormScreen() {
                   value={basis}
                   onChange={changeBasis}
                   options={[
-                    { value: 'vial', label: 'Total in the vial' },
-                    { value: 'ml', label: 'Amount per mL' },
+                    { value: 'vial', label: 'Per vial' },
+                    { value: 'ml', label: 'Per mL' },
                   ]}
                   style={{ marginBottom: space.md }}
                 />
@@ -361,7 +362,7 @@ export default function InventoryFormScreen() {
                           {d.compoundId ? 'Library compound' : 'Custom compound'}
                         </T>
                       </View>
-                      <Button title="Change" kind="ghost" small onPress={() => updateDraft(i, { picking: true })} />
+                      <TextAction title="Change" tone="accent" onPress={() => updateDraft(i, { picking: true })} />
                     </HStack>
                   )}
                   <AmountInput
@@ -376,11 +377,9 @@ export default function InventoryFormScreen() {
               );
             })}
             {!oral && drafts.length < MAX_COMPONENTS ? (
-              <Button
-                title={drafts.length === 1 ? 'Add a component (blend)' : 'Add another component'}
-                kind="ghost"
-                small
-                icon={<Plus size={16} color={c.accent} />}
+              <TextAction
+                title={drafts.length === 1 ? '+ Add a component (blend)' : '+ Add another component'}
+                tone="accent"
                 onPress={() => setDrafts([...drafts, { key: uid(), compoundId: null, name: '', amount: '', unit: 'mg', picking: true }])}
                 style={{ alignSelf: 'flex-start', marginBottom: space.md }}
               />
@@ -444,8 +443,14 @@ export default function InventoryFormScreen() {
               <Field label="Batch / lot" value={batch} onChangeText={setBatch} placeholder="Optional" style={{ flex: 1 }} />
             </HStack>
             <NumberField label={oral ? 'Price per unit' : 'Price per vial'} value={price} onChangeText={setPrice} placeholder="Optional · for cost per dose" suffix={currency} />
-            <DateField label="Purchased" value={purchasedAt} onChange={setPurchasedAt} optional future={false} />
-            <DateField label="Expires" value={expiresAt} onChange={setExpiresAt} optional />
+            <HStack style={{ alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <DateField label="Purchased" value={purchasedAt} onChange={setPurchasedAt} optional future={false} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DateField label="Expires" value={expiresAt} onChange={setExpiresAt} optional />
+              </View>
+            </HStack>
           </Section>
 
           <Section title="Photo">
@@ -453,7 +458,7 @@ export default function InventoryFormScreen() {
               {photoUri ? <Thumb uri={photoUri} form={form} size={72} /> : null}
               <View style={{ flex: 1, gap: space.sm, alignItems: 'flex-start' }}>
                 <Button title={photoUri ? 'Replace photo' : 'Add a photo'} kind="secondary" small loading={photoBusy} icon={<ImagePlus size={16} color={c.ink} />} onPress={choosePhoto} />
-                {photoUri ? <Button title="Remove photo" kind="ghost" small onPress={() => setPhotoUri(undefined)} /> : null}
+                {photoUri ? <TextAction title="Remove photo" tone="danger" onPress={() => setPhotoUri(undefined)} /> : null}
               </View>
             </HStack>
             {photoError ? (
@@ -462,7 +467,7 @@ export default function InventoryFormScreen() {
               </T>
             ) : (
               <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
-                A label or vial photo helps tell batches apart. It stays on this device.
+                Stays on this device
               </T>
             )}
           </Section>

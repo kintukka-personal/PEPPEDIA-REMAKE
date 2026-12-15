@@ -10,12 +10,20 @@ import { checkStack, LEVEL_LABEL, LEVEL_ORDER, type StackItem } from '@/domain/i
 import { SourceBadge } from '@/features/protocols/components';
 import { summaryLine } from '@/features/protocols/templates';
 import { useStore } from '@/store';
-import { Button, Chip } from '@/ui/controls';
-import { Badge, EmptyState, LEVEL_TONE, Notice } from '@/ui/feedback';
+import { Chip, TextAction } from '@/ui/controls';
+import { Badge, EmptyState, Facts, LEVEL_TONE } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker } from '@/ui/pickers';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
+
+const LEVEL_HINT: Record<(typeof LEVEL_ORDER)[number], string> = {
+  avoid: 'Duplicated mechanism or clear risk',
+  caution: 'Additive effect to plan for',
+  monitor: 'Watch symptoms or labs',
+  studied: 'Tested together in trials',
+  unknown: 'No rule applies',
+};
 
 export default function InteractionsScreen() {
   const { c } = useTheme();
@@ -48,11 +56,11 @@ export default function InteractionsScreen() {
 
   return (
     <Screen back title="Stack check">
-      <T tone="soft" style={{ marginBottom: space.lg }}>
-        Every pair in your active protocols is checked against mechanism-based rules (shared receptors, additive effects, combinations studied in trials) and matched against named stacks and blends from clinics, the community and vendors.
+      <T variant="small" tone="faint" style={{ marginBottom: space.lg }}>
+        Each pair in your active protocols, checked against mechanism rules and named stacks.
       </T>
 
-      <Section title="Stack" action={<Button title={adding ? 'Done' : 'Try adding one'} kind="ghost" small onPress={() => setAdding(!adding)} />}>
+      <Section title="Stack" action={<TextAction title={adding ? 'Done' : 'Try adding one'} tone="accent" onPress={() => setAdding(!adding)} />}>
         <HStack wrap>
           {stack.map((s) => {
             const isExtra = !!s.compound && extra.some((e) => e.id === s.compound!.id);
@@ -68,7 +76,7 @@ export default function InteractionsScreen() {
               }}
             />
             <T variant="small" tone="faint">
-              Added compounds are only for this check; nothing is saved.
+              Only for this check; nothing is saved.
             </T>
           </View>
         ) : null}
@@ -78,7 +86,7 @@ export default function InteractionsScreen() {
         <EmptyState title="Nothing to compare" body="Add a second compound, either as a protocol or with “Try adding one”, to check the pair." />
       ) : (
         <>
-          <HStack wrap style={{ marginBottom: space.lg }}>
+          <HStack wrap gap={space.lg} style={{ marginBottom: space.lg }}>
             {counts.map(({ l, n }) => (
               <Badge key={l} label={`${n} ${LEVEL_LABEL[l].toLowerCase()}`} tone={LEVEL_TONE[l]} />
             ))}
@@ -90,8 +98,9 @@ export default function InteractionsScreen() {
             return (
               <Card key={key} style={{ marginBottom: space.md }}>
                 <Pressable onPress={() => setOpen(expanded ? null : key)} accessibilityRole="button" accessibilityState={{ expanded }}>
-                  <HStack style={{ justifyContent: 'space-between' }}>
+                  <HStack style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <View style={{ flex: 1 }}>
+                      <Badge label={LEVEL_LABEL[p.level]} tone={LEVEL_TONE[p.level]} style={{ marginBottom: 4 }} />
                       <T variant="bodyStrong">
                         {p.a.name} + {p.b.name}
                       </T>
@@ -104,7 +113,6 @@ export default function InteractionsScreen() {
                         </T>
                       ) : null}
                     </View>
-                    <Badge label={LEVEL_LABEL[p.level]} tone={LEVEL_TONE[p.level]} />
                     {expanded ? <ChevronUp size={18} color={c.inkFaint} /> : <ChevronDown size={18} color={c.inkFaint} />}
                   </HStack>
                 </Pressable>
@@ -112,10 +120,7 @@ export default function InteractionsScreen() {
                   <View style={{ marginTop: space.md, gap: space.md }}>
                     {p.findings.map((f, i) => (
                       <View key={i}>
-                        <HStack>
-                          <Badge label={LEVEL_LABEL[f.level]} tone={LEVEL_TONE[f.level]} />
-                          <T variant="smallStrong">{f.title}</T>
-                        </HStack>
+                        <T variant="smallStrong">{f.title}</T>
                         <T tone="soft" style={{ marginTop: 4 }}>
                           {f.detail}
                         </T>
@@ -147,19 +152,19 @@ export default function InteractionsScreen() {
         </>
       )}
 
-      <Notice title="What the levels mean">
-        <View style={{ gap: 4 }}>
-          <T variant="small" tone="soft">
-            Avoid: duplicated mechanism or a clear additive risk. Caution: an additive effect worth planning around. Monitor: known additive effects; watch symptoms or labs.
-          </T>
-          <T variant="small" tone="soft">
-            Studied together: tested as a combination in human trials. No data: no rule applies, which is not evidence of safety.
-          </T>
-          <T variant="small" tone="soft">
-            Named stacks show that people run the pair together and how; the source label says who reports it.
-          </T>
-        </View>
-      </Notice>
+      <Section title="Levels" style={{ marginTop: space.lg }}>
+        <Card>
+          <Facts
+            items={LEVEL_ORDER.map((l) => ({
+              label: LEVEL_LABEL[l],
+              value: <Badge label={LEVEL_HINT[l]} tone={LEVEL_TONE[l]} style={{ alignSelf: 'flex-end' }} />,
+            }))}
+          />
+        </Card>
+        <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
+          No data is not evidence of safety.
+        </T>
+      </Section>
     </Screen>
   );
 }

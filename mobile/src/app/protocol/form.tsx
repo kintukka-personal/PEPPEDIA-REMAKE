@@ -1,22 +1,23 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Minus, Plus, X } from 'lucide-react-native';
+import { CalendarDays, Hand, Minus, Repeat, Sun, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { getCompound, ROUTE_LABEL } from '@/data/library';
+import { getCompound } from '@/data/library';
 import { TEMPLATE_BY_ID, templatesFor } from '@/data/protocols';
 import type { Compound, ProtocolTemplate, Route } from '@/data/types';
 import { doseInItemUnit } from '@/domain/inventory';
 import type { Amount, AmountUnit, Protocol, Schedule, SyringeId, TitrationStep } from '@/domain/model';
 import { isInjectable } from '@/domain/sites';
-import { TemplateOption } from '@/features/protocols/components';
+import { RouteChoice, TemplateOption } from '@/features/protocols/components';
+import { InlineConfirm } from '@/features/inventory/ui';
 import { draftFromMix, inventoryFromMix, mixFromDraft, withPrimary, type MixDraft } from '@/features/protocols/mix';
 import { doseScaleWarning, endDateFor, mixFromTemplate, protocolName } from '@/features/protocols/templates';
 import { VialSection } from '@/features/protocols/vial';
 import { requestReminderPermission } from '@/lib/notifications';
 import { nextColor, uid, useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, OptionList, Segmented, ToggleRow } from '@/ui/controls';
+import { Button, Field, num, NumberField, OptionList, TextAction, TileGroup, ToggleRow } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker, DateField, DayPicker, isValidDay, TIME_RE, TimeField, UnitPicker } from '@/ui/pickers';
@@ -77,6 +78,7 @@ export default function ProtocolForm() {
   const today = format(new Date(), 'yyyy-MM-dd');
   const seed = initialTemplate ? draftFrom(initialTemplate, today) : null;
   const [compound, setCompound] = useState<Compound | null>(initialCompound);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [templateId, setTemplateId] = useState<string | undefined>(existing?.templateId ?? initialTemplate?.id);
   const [name, setName] = useState(existing?.name ?? seed?.name ?? initialCompound?.name ?? '');
   const [picking, setPicking] = useState(!existing && !initialCompound);
@@ -247,11 +249,11 @@ export default function ProtocolForm() {
             <HStack style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
                 <T variant="heading">{name}</T>
-                <T variant="small" tone="soft">
-                  {compound ? compound.summary : 'Custom compound — not in the library, so no interaction or level data.'}
+                <T variant="small" tone="faint" numberOfLines={2}>
+                  {compound ? compound.summary : 'Custom · no interaction or level data'}
                 </T>
               </View>
-              <Button title="Change" kind="ghost" small onPress={() => setPicking(true)} />
+              <TextAction title="Change" tone="accent" onPress={() => setPicking(true)} />
             </HStack>
           </Card>
         )}
@@ -265,17 +267,13 @@ export default function ProtocolForm() {
                 <TemplateOption key={t.id} template={t} selected={templateId === t.id} onPress={() => applyTemplate(t)} />
               ))}
               <T variant="small" tone="faint">
-                Fills in the dose, titration, schedule, cycle and end date. Adjust anything below.
+                Fills in everything below; adjust as you like.
               </T>
             </Section>
           ) : null}
 
           <Section title="Route">
-            <HStack wrap>
-              {routes.map((r) => (
-                <Chip key={r} label={ROUTE_LABEL[r]} selected={route === r} onPress={() => setRoute(r)} />
-              ))}
-            </HStack>
+            <RouteChoice routes={routes} value={route} onChange={setRoute} />
           </Section>
 
           <Section title="Dose">
@@ -285,7 +283,7 @@ export default function ProtocolForm() {
             </HStack>
             {!useTitration ? <NumberField value={dose} onChangeText={setDose} placeholder="Dose per administration" suffix={unit === 'iu' ? 'IU' : unit} /> : null}
             <Card style={{ paddingVertical: space.xs }}>
-              <ToggleRow title="Titration steps" subtitle="Hold each dose for a number of weeks, then step to the next. The last step continues." value={useTitration} onChange={setUseTitration} />
+              <ToggleRow title="Titration steps" subtitle="Step up after a set number of weeks" value={useTitration} onChange={setUseTitration} />
             </Card>
             {useTitration ? (
               <View style={{ marginTop: space.md }}>
@@ -301,7 +299,7 @@ export default function ProtocolForm() {
                     </Pressable>
                   </HStack>
                 ))}
-                <Button title="Add step" kind="ghost" small icon={<Plus size={16} color={c.accent} />} onPress={() => setSteps([...steps, { weeks: '4', dose: '' }])} style={{ alignSelf: 'flex-start' }} />
+                <TextAction title="+ Add step" tone="accent" onPress={() => setSteps([...steps, { weeks: '4', dose: '' }])} style={{ alignSelf: 'flex-start' }} />
               </View>
             ) : null}
             {scaleWarning ? (
@@ -339,14 +337,15 @@ export default function ProtocolForm() {
           ) : null}
 
           <Section title="Schedule">
-            <Segmented
+            <TileGroup
               value={kind}
               onChange={setKind}
+              columns={4}
               options={[
-                { value: 'daily', label: 'Daily' },
-                { value: 'weekdays', label: 'Weekdays' },
-                { value: 'everyNDays', label: 'Every N days' },
-                { value: 'asNeeded', label: 'As needed' },
+                { value: 'daily', label: 'Daily', icon: Sun },
+                { value: 'weekdays', label: 'Days', icon: CalendarDays },
+                { value: 'everyNDays', label: 'Every N', icon: Repeat },
+                { value: 'asNeeded', label: 'As needed', icon: Hand },
               ]}
               style={{ marginBottom: space.lg }}
             />
@@ -364,7 +363,7 @@ export default function ProtocolForm() {
                     ) : null}
                   </HStack>
                 ))}
-                {times.length < 4 ? <Button title="Add a time" kind="ghost" small icon={<Plus size={16} color={c.accent} />} onPress={() => setTimes([...times, '20:00'])} style={{ alignSelf: 'flex-start' }} /> : null}
+                {times.length < 4 ? <TextAction title="+ Add a time" tone="accent" onPress={() => setTimes([...times, '20:00'])} style={{ alignSelf: 'flex-start', marginBottom: space.md }} /> : null}
               </View>
             ) : null}
             {kind === 'weekdays' ? (
@@ -381,10 +380,10 @@ export default function ProtocolForm() {
                 </View>
               </HStack>
             ) : null}
-            {kind === 'asNeeded' ? <T tone="soft">No reminders. Log doses when you take them.</T> : null}
+            {kind === 'asNeeded' ? <T tone="faint">No reminders · log when you take it</T> : null}
 
             <Card style={{ paddingVertical: space.xs, marginTop: space.sm }}>
-              <ToggleRow title="On / off cycle" subtitle="Pause scheduling for off-weeks." value={useCycle} onChange={setUseCycle} />
+              <ToggleRow title="On / off cycle" subtitle="Pause for off-weeks" value={useCycle} onChange={setUseCycle} />
             </Card>
             {useCycle ? (
               <HStack style={{ marginTop: space.md }}>
@@ -395,13 +394,19 @@ export default function ProtocolForm() {
           </Section>
 
           <Section title="Dates">
-            <DateField label="Start" value={startDate} onChange={setStartDate} />
-            <DateField label="End" value={endDate} onChange={setEndDate} optional />
+            <HStack style={{ alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <DateField label="Start" value={startDate} onChange={setStartDate} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DateField label="End" value={endDate} onChange={setEndDate} optional />
+              </View>
+            </HStack>
           </Section>
 
           <Section title="Reminders & notes">
             <Card style={{ paddingVertical: space.xs, marginBottom: space.md }}>
-              <ToggleRow title="Remind me" subtitle={remindersEnabled ? 'A notification at each scheduled time.' : 'Reminders are off in Settings.'} value={reminders} onChange={setReminders} />
+              <ToggleRow title="Remind me" subtitle={remindersEnabled ? 'At each scheduled time' : 'Off in Settings'} value={reminders} onChange={setReminders} />
             </Card>
             <Field value={notes} onChangeText={setNotes} placeholder="Notes (prescriber, purpose, anything)" multiline />
           </Section>
@@ -414,19 +419,22 @@ export default function ProtocolForm() {
                 {existing.status !== 'active' ? <Button title="Resume" kind="secondary" small onPress={() => (upsertProtocol({ ...existing, status: 'active' }), router.back())} /> : null}
                 {existing.status === 'active' ? <Button title="Pause" kind="secondary" small onPress={() => (upsertProtocol({ ...existing, status: 'paused' }), router.back())} /> : null}
                 {existing.status !== 'completed' ? <Button title="Mark complete" kind="secondary" small onPress={() => (upsertProtocol({ ...existing, status: 'completed', endDate: existing.endDate ?? format(new Date(), 'yyyy-MM-dd') }), router.back())} /> : null}
-                <Button
-                  title="Delete"
-                  kind="danger"
-                  small
-                  onPress={() => {
-                    deleteProtocol(existing.id);
-                    router.dismissTo('/protocols');
-                  }}
-                />
               </HStack>
-              <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
-                Deleting keeps your dose history.
-              </T>
+              {confirmDelete ? (
+                <View style={{ marginTop: space.md }}>
+                  <InlineConfirm
+                    message={`Delete “${existing.name}”? Your dose history is kept.`}
+                    confirm="Delete protocol"
+                    onConfirm={() => {
+                      deleteProtocol(existing.id);
+                      router.dismissTo('/protocols');
+                    }}
+                    onCancel={() => setConfirmDelete(false)}
+                  />
+                </View>
+              ) : (
+                <TextAction title="Delete protocol" tone="danger" onPress={() => setConfirmDelete(true)} style={{ alignSelf: 'flex-start', marginTop: space.md }} />
+              )}
             </Section>
           ) : null}
         </>

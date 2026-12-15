@@ -16,8 +16,9 @@ import { DrawReadout } from '@/features/inventory/ui';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
 import { BodyMap, type SiteMarker } from '@/ui/body-map';
-import { Button, Chip, Field, num, NumberField, OptionList, Segmented } from '@/ui/controls';
-import { Notice } from '@/ui/feedback';
+import { Button, Field, num, NumberField, OptionList, Segmented, TextAction } from '@/ui/controls';
+import { RouteChoice } from '@/features/protocols/components';
+import { Badge, Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker, DateField, isValidDay, TIME_RE, TimeField, UnitPicker } from '@/ui/pickers';
 import { T } from '@/ui/text';
@@ -123,10 +124,10 @@ export default function LogScreen() {
       title={protocol ? `Log ${protocol.name}` : 'Log a dose'}
       footer={
         picked ? (
-          <HStack>
-            {protocol && scheduledFor ? <Button title="Skip" kind="secondary" onPress={() => submit(true)} /> : null}
-            <Button title="Log dose" onPress={() => submit(false)} style={{ flex: 1 }} />
-          </HStack>
+          <View>
+            <Button title="Log dose" onPress={() => submit(false)} />
+            {protocol && scheduledFor ? <TextAction title="Skip this dose" onPress={() => submit(true)} style={{ marginBottom: -space.sm }} /> : null}
+          </View>
         ) : undefined
       }>
       {!picked ? (
@@ -149,9 +150,7 @@ export default function LogScreen() {
       ) : (
         <>
           {scheduledFor ? (
-            <T tone="soft" style={{ marginBottom: space.lg }}>
-              Scheduled for {format(scheduledFor, 'EEE d MMM, HH:mm')}
-            </T>
+            <Badge label={`Scheduled ${format(scheduledFor, 'EEE d MMM, HH:mm')}`} tone={scheduledFor < new Date() ? 'warn' : 'accent'} style={{ marginBottom: space.lg }} />
           ) : null}
 
           <Section title="Amount">
@@ -162,20 +161,21 @@ export default function LogScreen() {
               </View>
             </HStack>
             {!protocol ? (
-              <HStack wrap>
-                {(compound?.routes.length ? compound.routes : (['subq', 'im', 'oral', 'nasal', 'topical'] as Route[])).map((r) => (
-                  <Chip key={r} label={ROUTE_LABEL[r]} selected={route === r} onPress={() => setRoute(r)} />
-                ))}
-              </HStack>
+              <RouteChoice routes={compound?.routes.length ? compound.routes : (['subq', 'im', 'oral', 'nasal', 'topical'] as Route[])} value={route} onChange={setRoute} />
             ) : null}
           </Section>
 
           <Section title="When">
-            <HStack wrap style={{ marginBottom: space.md }}>
-              <Chip label="Now" selected={when === 'now'} onPress={() => setWhen('now')} />
-              {scheduledFor ? <Chip label={`At ${format(scheduledFor, 'HH:mm')}`} selected={when === 'scheduled'} onPress={() => setWhen('scheduled')} /> : null}
-              <Chip label="Other time" selected={when === 'custom'} onPress={() => setWhen('custom')} />
-            </HStack>
+            <Segmented
+              value={when}
+              onChange={setWhen}
+              options={[
+                { value: 'now', label: 'Now' },
+                ...(scheduledFor ? [{ value: 'scheduled' as const, label: `At ${format(scheduledFor, 'HH:mm')}` }] : []),
+                { value: 'custom', label: 'Other time' },
+              ]}
+              style={{ marginBottom: space.md }}
+            />
             {when === 'custom' ? (
               <>
                 <DateField label="Date" value={date} onChange={setDate} future={false} />

@@ -1,12 +1,12 @@
 import { format } from 'date-fns';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 
 import type { SeriesPoint } from '@/domain/pk';
 
 import { T } from './text';
-import { fonts, useTheme } from './theme';
+import { fonts, useTheme, type Palette } from './theme';
 
 function pathFrom(points: { x: number; y: number }[]): string {
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
@@ -269,6 +269,72 @@ export function Bars({ values, goal, color, height = 120 }: { values: { label: s
           </T>
         ))}
       </View>
+    </View>
+  );
+}
+
+export type DialState = 'taken' | 'skipped' | 'overdue' | 'due';
+
+/**
+ * Today's doses as a dial: one arc per dose, lit in the protocol's colour once
+ * taken, amber when overdue and unlit until then. Children sit in the centre.
+ */
+export function DoseDial({ segments, size = 148, children }: { segments: { color: string; state: DialState }[]; size?: number; children?: ReactNode }) {
+  const { c } = useTheme();
+  const stroke = 10;
+  const r = size / 2 - stroke / 2 - 2;
+  const cx = size / 2;
+  const n = Math.max(1, segments.length);
+  const gap = segments.length > 1 ? 0.06 : 0; // radians
+  const arc = (a0: number, a1: number) => {
+    const p = (a: number) => `${(cx + r * Math.cos(a)).toFixed(2)},${(cx + r * Math.sin(a)).toFixed(2)}`;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${p(a0)} A${r},${r} 0 ${large},1 ${p(a1)}`;
+  };
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        {segments.length === 0 ? <Circle cx={cx} cy={cx} r={r} stroke={c.surfaceAlt} strokeWidth={stroke} fill="none" /> : null}
+        {segments.map((s, i) => {
+          const a0 = -Math.PI / 2 + (i / n) * Math.PI * 2 + gap / 2;
+          const a1 = -Math.PI / 2 + ((i + 1) / n) * Math.PI * 2 - gap / 2;
+          const color = s.state === 'taken' ? s.color : s.state === 'overdue' ? c.warn : c.surfaceAlt;
+          return (
+            <Path
+              key={i}
+              d={segments.length === 1 ? `M${cx},${cx - r} A${r},${r} 0 1,1 ${cx - 0.01},${cx - r}` : arc(a0, a1)}
+              stroke={color}
+              strokeOpacity={s.state === 'skipped' ? 0.35 : s.state === 'overdue' ? 0.9 : 1}
+              strokeDasharray={s.state === 'skipped' ? '2,5' : undefined}
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              fill="none"
+            />
+          );
+        })}
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
+/** Mood and energy on a 1–5 scale, as colour: rough red through great green. */
+export function scaleColor(c: Palette, v: number | undefined): string {
+  if (!v) return c.surfaceAlt;
+  return [c.danger, c.warn, c.inkFaint, c.accent, c.positive][Math.max(0, Math.min(4, Math.round(v) - 1))];
+}
+
+/** A thin band marking the typical range, with the value's position on it. */
+export function RangeBand({ value, low, high, min, max }: { value: number; low?: number; high?: number; min: number; max: number }) {
+  const { c } = useTheme();
+  const span = Math.max(1e-9, max - min);
+  const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - min) / span) * 100))}%` as const;
+  const out = (low !== undefined && value < low) || (high !== undefined && value > high);
+  return (
+    <View style={{ height: 14, justifyContent: 'center' }}>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt }} />
+      <View style={{ position: 'absolute', height: 4, borderRadius: 2, left: pos(low ?? min), right: `${100 - parseFloat(pos(high ?? max))}%`, backgroundColor: c.positive, opacity: 0.35 }} />
+      <View style={{ position: 'absolute', left: pos(value), marginLeft: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: out ? c.warn : c.ink, borderWidth: 2, borderColor: c.surface }} />
     </View>
   );
 }

@@ -6,8 +6,8 @@ import { StyleSheet, View } from 'react-native';
 import { buildInsights, type Insight, type InsightTone } from '@/domain/insights';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
-import { Segmented } from '@/ui/controls';
-import { EmptyState, Notice } from '@/ui/feedback';
+import { RangeTabs } from '@/ui/controls';
+import { Badge, EmptyState } from '@/ui/feedback';
 import { Card, HStack, Screen } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { radius, space, useTheme, type Palette } from '@/ui/theme';
@@ -44,11 +44,14 @@ export default function InsightsScreen() {
     [protocols, logs, inventory, vitals, journal, labs, workouts, weightUnit, sex, now, windowDays],
   );
 
+  const attention = insights.filter((i) => i.tone === 'attention').length;
+  const good = insights.filter((i) => i.tone === 'positive').length;
+
   const card = (i: Insight) => {
     const t = toneStyle(c, i.tone);
     const href = i.href;
     return (
-      <Card key={i.id} onPress={href ? () => router.push(href) : undefined} style={[styles.card, { borderLeftColor: t.fg }]}>
+      <Card key={i.id} onPress={href ? () => router.push(href) : undefined} style={styles.card}>
         <HStack gap={space.md} style={{ alignItems: 'flex-start' }}>
           <View style={[styles.icon, { backgroundColor: t.bg }]}>
             <t.Icon size={16} color={t.fg} />
@@ -67,33 +70,37 @@ export default function InsightsScreen() {
 
   return (
     <Screen back title="Insights">
-      <View style={{ marginBottom: space.lg }}>
-        <Notice>Observations from your own records, including Google Fit activity. They describe timing and trends, not causes.</Notice>
-      </View>
-
-      <Segmented
+      <RangeTabs
         value={windowDays}
         onChange={setWindowDays}
         options={[
-          { value: '14', label: '14 days' },
-          { value: '30', label: '30 days' },
-          { value: '90', label: '90 days' },
+          { value: '14', label: '14D' },
+          { value: '30', label: '30D' },
+          { value: '90', label: '90D' },
         ]}
+        style={{ marginBottom: space.md }}
       />
-      <T variant="small" tone="faint" style={{ marginTop: space.sm, marginBottom: space.xl }}>
-        The window applies to adherence, symptoms and mood. Weight uses the last 30 days; stock and labs use current values.
-      </T>
+      {insights.length ? (
+        <HStack gap={space.lg} style={{ marginBottom: space.xl }}>
+          {attention ? <Badge label={`${attention} to look at`} tone="warn" /> : null}
+          {good ? <Badge label={`${good} going well`} tone="positive" /> : null}
+          {insights.length - attention - good ? <Badge label={`${insights.length - attention - good} to note`} /> : null}
+        </HStack>
+      ) : null}
 
       {insights.length === 0 ? (
         <EmptyState icon={<Lightbulb size={22} color={c.accent} />} title="Nothing to show yet" body="Insights appear as you log doses, vitals, check-ins and lab results." />
       ) : (
         insights.map(card)
       )}
+      <T variant="small" tone="faint" center style={{ marginTop: space.lg }}>
+        Timing and trends from your records, not causes
+      </T>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: space.md, borderLeftWidth: 3 },
-  icon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  card: { marginBottom: space.md },
+  icon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
 });

@@ -23,6 +23,8 @@ import { View } from 'react-native';
 import { Card, Row, Screen, Section } from '@/ui/layout';
 import { space, useTheme } from '@/ui/theme';
 
+type Tone = 'accent' | 'sky' | 'violet' | 'neutral';
+
 interface Item {
   title: string;
   subtitle: string;
@@ -30,9 +32,10 @@ interface Item {
   Icon: ComponentType<{ size?: number; color?: string }>;
 }
 
-const GROUPS: { title: string; items: Item[] }[] = [
+const GROUPS: { title: string; tone: Tone; items: Item[] }[] = [
   {
     title: 'Tracking',
+    tone: 'accent',
     items: [
       { title: 'Inventory', subtitle: 'Vials, blends, batches, cost per dose', href: '/inventory', Icon: Package },
       { title: 'Supplies', subtitle: 'Syringes, swabs, water', href: '/supplies', Icon: ClipboardList },
@@ -44,8 +47,9 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: 'Health',
+    tone: 'sky',
     items: [
-      { title: 'Activity', subtitle: 'Steps, workouts and energy from Google Fit', href: '/activity', Icon: Footprints },
+      { title: 'Activity', subtitle: 'Steps, workouts and energy', href: '/activity', Icon: Footprints },
       { title: 'Vitals', subtitle: 'Weight, body fat, heart rate, BP, sleep', href: '/vitals', Icon: HeartPulse },
       { title: 'Labs', subtitle: 'Biomarkers and reference ranges', href: '/labs', Icon: FlaskConical },
       { title: 'Journal', subtitle: 'Mood, energy and symptoms', href: '/journal', Icon: NotebookPen },
@@ -54,23 +58,26 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: 'Learn',
+    tone: 'violet',
     items: [
-      { title: 'Protocol library', subtitle: 'Label, trial, clinic, community and vendor protocols', href: '/templates', Icon: Layers },
+      { title: 'Protocol library', subtitle: 'Label, trial, clinic and community', href: '/templates', Icon: Layers },
       { title: 'Ask Titra', subtitle: 'Questions answered from the library', href: '/ask', Icon: MessageCircleQuestion },
     ],
   },
   {
     title: 'App',
+    tone: 'neutral',
     items: [
       { title: 'Settings', subtitle: 'Units, reminders, Google Fit, theme', href: '/settings', Icon: Settings },
       { title: 'Backups & export', subtitle: 'Snapshots, JSON and CSV', href: '/backups', Icon: HardDriveDownload },
-      { title: 'About & methodology', subtitle: 'How evidence, sources, levels and checks work', href: '/about', Icon: Info },
+      { title: 'About & methodology', subtitle: 'Evidence, sources and methods', href: '/about', Icon: Info },
     ],
   },
 ];
 
 export default function MoreScreen() {
   const { c } = useTheme();
+  const tile = (t: Tone) => (t === 'accent' ? { bg: c.accentSoft, fg: c.accent } : t === 'sky' ? { bg: c.skySoft, fg: c.sky } : t === 'violet' ? { bg: c.violetSoft, fg: c.violet } : { bg: c.surfaceAlt, fg: c.inkSoft });
   return (
     <Screen large title="More">
       {GROUPS.map((g) => (
@@ -84,8 +91,8 @@ export default function MoreScreen() {
                 onPress={() => router.push(it.href)}
                 last={i === g.items.length - 1}
                 left={
-                  <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <it.Icon size={18} color={c.accent} />
+                  <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: tile(g.tone).bg, alignItems: 'center', justifyContent: 'center' }}>
+                    <it.Icon size={18} color={tile(g.tone).fg} />
                   </View>
                 }
               />

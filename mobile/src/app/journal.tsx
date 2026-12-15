@@ -1,19 +1,19 @@
 import { format, subDays } from 'date-fns';
 import { router } from 'expo-router';
-import { ChevronRight, NotebookPen, Plus, Smile } from 'lucide-react-native';
+import { ChevronRight, NotebookPen, Plus } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { dayKey, parseDay } from '@/domain/schedule';
 import { scaleLabel } from '@/features/health/checkin';
-import { ScaleDots } from '@/features/health/components';
+import { CheckInCall, ScaleDots } from '@/features/health/components';
 import { dateLabel } from '@/features/health/format';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
-import { Badge, EmptyState } from '@/ui/feedback';
+import { EmptyState } from '@/ui/feedback';
 import { Card, HStack, IconButton, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
-import { radius, space, useTheme } from '@/ui/theme';
+import { space, useTheme } from '@/ui/theme';
 
 const WINDOW_DAYS = 60;
 
@@ -49,26 +49,13 @@ export default function JournalScreen() {
           <Plus size={20} color={c.ink} />
         </IconButton>
       }>
-      <Card onPress={() => router.push('/checkin?date=today')} tint={today ? undefined : c.accentSoft} style={{ marginBottom: space.xxl }}>
-        <HStack gap={space.md}>
-          <View style={[styles.icon, { backgroundColor: today ? c.accentSoft : c.surface }]}>
-            <Smile size={22} color={c.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T variant="heading">How are you today?</T>
-            <T variant="small" tone="soft" style={{ marginTop: 2 }}>
-              {todaySummary ? `${todaySummary}. Tap to edit.` : 'Mood, energy and any symptoms. A few seconds a day builds a record you can look back on.'}
-            </T>
-          </View>
-          <ChevronRight size={18} color={c.inkFaint} />
-        </HStack>
-      </Card>
+      <CheckInCall done={!!today} summary={todaySummary ?? undefined} onPress={() => router.push('/checkin?date=today')} style={{ marginBottom: space.xxl }} />
 
       {recent.length === 0 ? (
         <EmptyState
           icon={<NotebookPen size={22} color={c.accent} />}
           title="No check-ins yet"
-          body="Daily check-ins record mood, energy and symptoms. Insights can then show their timing alongside your dose log."
+          body="Mood, energy and symptoms, lined up against your doses in Insights."
         />
       ) : (
         <Section
@@ -100,11 +87,9 @@ export default function JournalScreen() {
                       </HStack>
                     ) : null}
                     {j.symptoms.length > 0 ? (
-                      <HStack wrap gap={6} style={{ marginTop: space.sm }}>
-                        {j.symptoms.map((s) => (
-                          <Badge key={s} label={s} />
-                        ))}
-                      </HStack>
+                      <T variant="small" tone="faint" style={{ marginTop: 6 }}>
+                        {j.symptoms.join(' · ')}
+                      </T>
                     ) : null}
                     {j.notes ? (
                       <T variant="small" tone="soft" numberOfLines={2} style={{ marginTop: 6 }}>
@@ -118,7 +103,7 @@ export default function JournalScreen() {
           </Card>
           {older > 0 ? (
             <T variant="small" tone="faint" center style={{ marginTop: space.sm }}>
-              {older} older check-in{older === 1 ? '' : 's'} not shown.
+              {older} older not shown
             </T>
           ) : null}
         </Section>
@@ -128,6 +113,5 @@ export default function JournalScreen() {
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   entry: { paddingVertical: space.md },
 });
