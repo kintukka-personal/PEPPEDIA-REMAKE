@@ -1,17 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
 
 import { getCompound } from '@/data/library';
 import { PROTOCOL_TEMPLATES, SOURCE_BLURB, SOURCE_LABEL } from '@/data/protocols';
 import type { ProtocolSource, ProtocolTemplate } from '@/data/types';
 import { TemplateCard } from '@/features/protocols/components';
-import { Chip, Field } from '@/ui/controls';
+import { FilterMenu, SearchField, Segmented } from '@/ui/controls';
 import { EmptyState } from '@/ui/feedback';
-import { Screen, Section } from '@/ui/layout';
+import { HStack, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
-import { space, useTheme } from '@/ui/theme';
+import { space } from '@/ui/theme';
 
 type Kind = 'all' | 'single' | 'combo';
 
@@ -25,43 +23,52 @@ function haystack(t: ProtocolTemplate): string {
   return [t.name, t.goal, t.reportedBy, ...names].join(' ').toLowerCase();
 }
 
+const kindOk = (t: ProtocolTemplate, kind: Kind) => kind === 'all' || (kind === 'single' ? t.kind === 'single' : t.kind !== 'single');
+
 /** Every protocol template in one place, filterable by source and by single vs stack/blend. */
 export default function TemplatesScreen() {
-  const { c } = useTheme();
   const params = useLocalSearchParams<{ q?: string }>();
   const [q, setQ] = useState(params.q ?? '');
-  const [source, setSource] = useState<ProtocolSource | null>(null);
+  const [sources, setSources] = useState<ProtocolSource[]>([]);
   const [kind, setKind] = useState<Kind>('all');
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return PROTOCOL_TEMPLATES.filter(
-      (t) => (!source || t.source === source) && (kind === 'all' || (kind === 'single' ? t.kind === 'single' : t.kind !== 'single')) && (!needle || haystack(t).includes(needle)),
+      (t) => (!sources.length || sources.includes(t.source)) && kindOk(t, kind) && (!needle || haystack(t).includes(needle)),
     ).sort((a, b) => (getCompound(a.components[0].compoundId)?.name ?? '').localeCompare(getCompound(b.components[0].compoundId)?.name ?? '') || SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source));
-  }, [q, source, kind]);
+  }, [q, sources, kind]);
 
   return (
     <Screen back title="Protocol library">
-      <Field value={q} onChangeText={setQ} placeholder="Search compound, goal or source" suffix={<Search size={18} color={c.inkFaint} />} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginBottom: space.sm }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
-        <Chip label="All sources" selected={!source} onPress={() => setSource(null)} />
-        {SOURCES.map((s) => (
-          <Chip key={s} label={SOURCE_LABEL[s]} selected={source === s} onPress={() => setSource(source === s ? null : s)} />
-        ))}
-      </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginBottom: space.lg }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
-        <Chip label="Everything" selected={kind === 'all'} onPress={() => setKind('all')} />
-        <Chip label="Single compound" selected={kind === 'single'} onPress={() => setKind('single')} />
-        <Chip label="Stacks & blends" selected={kind === 'combo'} onPress={() => setKind('combo')} />
-      </ScrollView>
-      {source ? (
-        <T variant="small" tone="soft" style={{ marginBottom: space.md }}>
-          {SOURCE_BLURB[source]}
+      <SearchField value={q} onChangeText={setQ} placeholder="Search compound, goal or source" style={{ marginBottom: space.md }} />
+      <HStack style={{ marginBottom: space.md }}>
+        <FilterMenu<ProtocolSource>
+          label="Source"
+          selected={sources}
+          onChange={setSources}
+          options={SOURCES.map((s) => ({ value: s, label: SOURCE_LABEL[s], count: PROTOCOL_TEMPLATES.filter((t) => t.source === s && kindOk(t, kind)).length }))}
+          style={{ flex: 1 }}
+        />
+      </HStack>
+      <Segmented<Kind>
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'all', label: 'All' },
+          { value: 'single', label: 'Single' },
+          { value: 'combo', label: 'Stacks' },
+        ]}
+        style={{ marginBottom: space.lg }}
+      />
+      {sources.length === 1 ? (
+        <T variant="small" tone="faint" style={{ marginBottom: space.md }}>
+          {SOURCE_BLURB[sources[0]]}
         </T>
       ) : null}
 
       {list.length === 0 ? (
-        <EmptyState title="No protocols match" body="Try another compound name or clear a filter." />
+        <EmptyState title="No protocols match" body="Try another name or clear a filter." action={sources.length || q ? 'Clear filters' : undefined} onAction={() => (setSources([]), setQ(''), setKind('all'))} />
       ) : (
         <Section title={`${list.length} protocol${list.length === 1 ? '' : 's'}`}>
           {list.map((t) => (

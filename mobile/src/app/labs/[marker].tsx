@@ -9,10 +9,10 @@ import { parseDay } from '@/domain/schedule';
 import { trim } from '@/domain/units';
 import { ConfirmBar, TrashButton } from '@/features/health/components';
 import { axisValue } from '@/features/health/format';
-import { formatRange, hasReportRange, markerFor, rangeBasis, rangeForResult, STATUS_BADGE } from '@/features/health/labs';
+import { bandSpan, formatRange, hasReportRange, markerFor, rangeBasis, rangeForResult, STATUS_BADGE } from '@/features/health/labs';
 import { useStore } from '@/store';
-import { TrendChart } from '@/ui/charts';
-import { Badge, EmptyState, Notice, Stat } from '@/ui/feedback';
+import { RangeBand, TrendChart } from '@/ui/charts';
+import { Badge, EmptyState, Facts, Stat } from '@/ui/feedback';
 import { Card, HStack, IconButton, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
@@ -33,7 +33,10 @@ export default function MarkerScreen() {
   const points = useMemo(() => results.map((r) => ({ t: parseDay(r.date).getTime(), v: r.value })), [results]);
   const latest = results.length ? results[results.length - 1] : null;
   const typical = rangeFor(marker, sex);
-  const latestStatus = latest ? rangeStatus(latest.value, rangeForResult(latest, marker, sex)) : null;
+  const band = latest ? rangeForResult(latest, marker, sex) : null;
+  const latestStatus = latest && band ? rangeStatus(latest.value, band) : null;
+  const out = latestStatus === 'low' || latestStatus === 'high';
+  const span = band ? bandSpan(band, results.map((r) => r.value)) : null;
 
   const addHref = known ? `/labs/add?marker=${encodeURIComponent(markerId)}` : '/labs/add';
 
@@ -46,48 +49,41 @@ export default function MarkerScreen() {
           <Plus size={20} color={c.ink} />
         </IconButton>
       }>
-      <HStack style={{ marginBottom: space.lg }}>
-        <Badge label={MARKER_GROUP_LABEL[marker.group]} />
-        {marker.unit ? (
-          <T variant="small" tone="soft">
-            Measured in {marker.unit}
-          </T>
-        ) : null}
-      </HStack>
+      <T variant="small" tone="faint" style={{ marginBottom: space.lg }}>
+        {MARKER_GROUP_LABEL[marker.group]}
+        {marker.unit ? ` · ${marker.unit}` : ''}
+      </T>
 
       {latest && latestStatus ? (
         <Card style={{ marginBottom: space.lg }}>
           <HStack style={{ alignItems: 'flex-start' }}>
-            <Stat label="Latest" value={trim(latest.value)} unit={marker.unit} sub={format(parseDay(latest.date), 'd MMM yyyy')} />
-            <Badge label={STATUS_BADGE[latestStatus].label} tone={STATUS_BADGE[latestStatus].tone} />
+            <Stat label="Latest" value={trim(latest.value)} unit={marker.unit} sub={format(parseDay(latest.date), 'd MMM yyyy')} tone={out ? 'warn' : undefined} />
+            {out ? <Badge label={STATUS_BADGE[latestStatus].label} tone="warn" /> : null}
           </HStack>
-          <View style={[styles.divider, { backgroundColor: c.border }]} />
-          <T variant="micro" tone="faint">
-            Reference range
-          </T>
-          <T variant="bodyStrong" style={{ marginTop: 4 }}>
-            {formatRange(typical, marker.unit)}
-          </T>
-          <T variant="small" tone="soft">
-            {rangeBasis(marker, sex)}
-          </T>
-          {hasReportRange(latest) ? (
-            <>
-              <T variant="bodyStrong" style={{ marginTop: space.sm }}>
-                {formatRange({ low: latest.refLow, high: latest.refHigh }, marker.unit)}
-              </T>
-              <T variant="small" tone="soft">
-                From your latest report; used for its status.
-              </T>
-            </>
+          {band && span ? (
+            <View style={{ marginTop: space.md }}>
+              <RangeBand value={latest.value} low={band.low} high={band.high} min={span.min} max={span.max} />
+            </View>
           ) : null}
+          <Facts
+            style={{ marginTop: space.sm }}
+            items={[
+              { label: 'Reference', value: formatRange(typical, marker.unit) },
+              ...(hasReportRange(latest) ? [{ label: 'Your report', value: formatRange({ low: latest.refLow, high: latest.refHigh }, marker.unit) }] : []),
+              { label: 'Basis', value: rangeBasis(marker, sex) },
+            ]}
+          />
         </Card>
       ) : null}
 
       {marker.relevance || marker.note ? (
         <Section title="Why it’s tracked">
           {marker.relevance ? <T style={{ marginBottom: marker.note ? space.md : 0 }}>{marker.relevance}</T> : null}
-          {marker.note ? <Notice>{marker.note}</Notice> : null}
+          {marker.note ? (
+            <T variant="small" tone="faint">
+              {marker.note}
+            </T>
+          ) : null}
         </Section>
       ) : null}
 
@@ -118,14 +114,16 @@ export default function MarkerScreen() {
             }>
             <Card style={{ paddingVertical: space.xs }}>
               {newestFirst.map((r, i) => {
-                const status = STATUS_BADGE[rangeStatus(r.value, rangeForResult(r, marker, sex))];
+                const st = rangeStatus(r.value, rangeForResult(r, marker, sex));
+                const status = STATUS_BADGE[st];
+                const rOut = st === 'low' || st === 'high';
                 const last = i === newestFirst.length - 1;
                 const details = [r.labName, hasReportRange(r) ? `Report range ${formatRange({ low: r.refLow, high: r.refHigh })}` : null, r.notes].filter(Boolean).join(' · ');
                 return (
                   <View key={r.id}>
                     <View style={[styles.row, !(last && confirmId !== r.id) && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }]}>
                       <View style={{ flex: 1 }}>
-                        <T variant="bodyStrong" tabular>
+                        <T variant="bodyStrong" tabular tone={rOut ? 'warn' : 'ink'}>
                           {trim(r.value)}
                           {marker.unit ? (
                             <T variant="small" tone="soft">
@@ -139,7 +137,7 @@ export default function MarkerScreen() {
                           {details ? ` · ${details}` : ''}
                         </T>
                       </View>
-                      <Badge label={status.label} tone={status.tone} style={{ alignSelf: 'center', marginLeft: space.sm }} />
+                      {rOut ? <Badge label={status.label} tone={status.tone} style={{ alignSelf: 'center', marginLeft: space.sm }} /> : null}
                       <TrashButton label={`Delete result from ${r.date}`} onPress={() => setConfirmId(confirmId === r.id ? null : r.id)} />
                     </View>
                     {confirmId === r.id ? (
@@ -158,7 +156,9 @@ export default function MarkerScreen() {
             </Card>
           </Section>
 
-          <Notice>Reference ranges vary between labs; the range on your report takes precedence. Discuss results with a clinician.</Notice>
+          <T variant="small" tone="faint" center>
+            Discuss results with a clinician
+          </T>
         </>
       )}
     </Screen>
@@ -167,5 +167,4 @@ export default function MarkerScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.md },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: space.md },
 });

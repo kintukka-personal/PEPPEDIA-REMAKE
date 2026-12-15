@@ -33,7 +33,7 @@ export function Screen({ title, subtitle, large, back, modal, right, children, s
     <View style={[styles.bar, { paddingTop: insets.top + space.sm, backgroundColor: c.bg, borderBottomColor: large ? 'transparent' : c.border }]}>
       <View style={styles.barSide}>
         {(back || modal) && (
-          <Pressable accessibilityRole="button" accessibilityLabel={modal ? 'Close' : 'Back'} onPress={goBack} hitSlop={12} style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={modal ? 'Close' : 'Back'} onPress={goBack} hitSlop={12} style={({ pressed }) => [styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }, pressed && { opacity: 0.6 }]}>
             {modal ? <X size={18} color={c.ink} /> : <ChevronLeft size={20} color={c.ink} />}
           </Pressable>
         )}
@@ -100,7 +100,7 @@ export function Card({ children, style, onPress, tint }: { children: ReactNode; 
   const base = [styles.card, { backgroundColor: tint ?? c.surface, borderColor: c.border }, style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [base, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [base, pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] }]}>
       {children}
     </Pressable>
   );
@@ -112,7 +112,7 @@ export function Section({ title, action, children, style }: { title?: string; ac
       {(title || action) && (
         <View style={styles.sectionHead}>
           {title ? (
-            <T variant="micro" tone="soft">
+            <T variant="heading" style={{ fontSize: 16 }}>
               {title}
             </T>
           ) : (
@@ -192,9 +192,9 @@ const styles = StyleSheet.create({
   barSide: { width: 72, justifyContent: 'center' },
   barTitle: { flex: 1, textAlign: 'center' },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
+    width: 38,
+    height: 38,
+    borderRadius: radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: space.sm,
+    marginBottom: space.md,
     paddingHorizontal: 2,
     minHeight: 24,
   },

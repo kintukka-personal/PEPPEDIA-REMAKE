@@ -1,15 +1,17 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { View } from 'react-native';
 
 import type { VitalKind } from '@/domain/model';
 import { atLocal, dateTimeLabel, formatNumber } from '@/features/health/format';
 import { mirrorAdded } from '@/features/health/sync';
 import { entriesOf, formatVital, isVitalKind, toDisplay, toStorage, unitFor, VITAL_KINDS, VITAL_META } from '@/features/health/vitals';
 import { useStore } from '@/store';
-import { Button, Chip, num, NumberField } from '@/ui/controls';
+import { Button, num, NumberField, Select } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { HStack, Screen, Section } from '@/ui/layout';
+import { T } from '@/ui/text';
 import { DateField, isValidDay, TIME_RE, TimeField } from '@/ui/pickers';
 
 export default function AddVital() {
@@ -71,20 +73,18 @@ export default function AddVital() {
 
   return (
     <Screen modal title={`Add ${meta.name}`} footer={<Button title="Save" onPress={save} />}>
-      <Section title="Measurement">
-        <HStack wrap>
-          {VITAL_KINDS.map((k) => (
-            <Chip key={k} label={VITAL_META[k].label} selected={k === kind} onPress={() => pickKind(k)} />
-          ))}
-        </HStack>
-      </Section>
+      <Select<VitalKind> label="Measurement" title="Choose a measurement" value={kind} onChange={pickKind} options={VITAL_KINDS.map((k) => ({ value: k, label: VITAL_META[k].label }))} />
 
       <Section title="Value">
         {kind === 'bloodPressure' ? (
           <>
             <NumberField label="Systolic (upper number)" value={value} onChangeText={setValue} suffix="mmHg" autoFocus />
             <NumberField label="Diastolic (lower number)" value={value2} onChangeText={setValue2} suffix="mmHg" />
-            {lastHint ? <Notice>{lastHint}</Notice> : null}
+            {lastHint ? (
+              <T variant="small" tone="faint">
+                {lastHint}
+              </T>
+            ) : null}
           </>
         ) : (
           <NumberField
@@ -93,15 +93,21 @@ export default function AddVital() {
             onChangeText={setValue}
             placeholder={meta.label}
             suffix={unit}
-            hint={lastHint ?? (kind === 'weight' ? `In ${weightUnit}. Change units in Settings.` : meta.hint)}
+            hint={lastHint ?? meta.hint}
             autoFocus
           />
         )}
       </Section>
 
       <Section title="When">
-        <DateField label="Date" value={date} onChange={setDate} future={false} />
-        <TimeField label="Time" value={time} onChange={setTime} />
+        <HStack style={{ alignItems: 'flex-start' }}>
+          <View style={{ flex: 3 }}>
+            <DateField label="Date" value={date} onChange={setDate} future={false} />
+          </View>
+          <View style={{ flex: 2 }}>
+            <TimeField label="Time" value={time} onChange={setTime} />
+          </View>
+        </HStack>
       </Section>
 
       {error ? (

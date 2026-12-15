@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import { History } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ROUTE_SHORT } from '@/data/library';
 import { SITE_BY_ID } from '@/data/sites';
@@ -11,7 +11,7 @@ import { formatAmount, trim } from '@/domain/units';
 import { ConfirmBar, TrashButton } from '@/features/health/components';
 import { dateLabel } from '@/features/health/format';
 import { useStore } from '@/store';
-import { Button, Chip } from '@/ui/controls';
+import { Select, TextAction } from '@/ui/controls';
 import { Badge, Dot, EmptyState } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -61,6 +61,14 @@ export default function HistoryScreen() {
   }, [filtered, limit]);
 
   const skipped = filtered.filter((l) => l.skipped).length;
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of logs) {
+      const k = l.protocolId && protocolById.has(l.protocolId) ? l.protocolId : NONE;
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return m;
+  }, [logs, protocolById]);
 
   const pickFilter = (id: string) => {
     setFilter(id);
@@ -80,17 +88,19 @@ export default function HistoryScreen() {
       ) : (
         <>
           {filters.length > 1 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipsContent}>
-              <Chip label="All" selected={active === ALL} onPress={() => pickFilter(ALL)} />
-              {filters.map((f) => (
-                <Chip key={f.id} label={f.label} selected={active === f.id} onPress={() => pickFilter(f.id)} icon={f.color ? <Dot color={f.color} size={8} /> : undefined} />
-              ))}
-            </ScrollView>
+            <Select
+              label="Protocol"
+              title="Show doses from"
+              value={active}
+              onChange={pickFilter}
+              options={[{ value: ALL, label: 'All protocols', hint: String(sorted.length) }, ...filters.map((f) => ({ value: f.id, label: f.label, hint: String(counts.get(f.id) ?? 0) }))]}
+            />
           ) : null}
 
-          <T variant="small" tone="soft" style={{ marginBottom: space.lg }}>
-            {filtered.length - skipped} taken · {skipped} skipped
-          </T>
+          <HStack gap={space.lg} style={{ marginBottom: space.xl }}>
+            <Badge label={`${filtered.length - skipped} taken`} tone="positive" />
+            {skipped ? <Badge label={`${skipped} skipped`} tone="warn" /> : null}
+          </HStack>
 
           {days.map((d) => (
             <Section
@@ -149,7 +159,7 @@ export default function HistoryScreen() {
             </Section>
           ))}
 
-          {filtered.length > limit ? <Button title={`Show older (${filtered.length - limit})`} kind="secondary" onPress={() => setLimit(limit + PAGE)} /> : null}
+          {filtered.length > limit ? <TextAction title={`Show older (${filtered.length - limit})`} onPress={() => setLimit(limit + PAGE)} style={{ alignSelf: 'center' }} /> : null}
         </>
       )}
     </Screen>
@@ -157,8 +167,6 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  chips: { marginHorizontal: -space.lg, marginBottom: space.md, flexGrow: 0 },
-  chipsContent: { paddingHorizontal: space.lg, gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
   time: { width: 42, marginTop: 2 },
 });

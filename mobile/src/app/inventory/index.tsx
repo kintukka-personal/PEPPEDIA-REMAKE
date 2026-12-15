@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { alerts, ALERT_LABEL, costPerDose, forecast, monthlyCost, perVial, totalRemaining } from '@/domain/inventory';
+import type { StockAlert } from '@/domain/inventory';
 import type { InventoryItem } from '@/domain/model';
 import { doseOn } from '@/domain/schedule';
 import { formatMoney } from '@/domain/units';
@@ -13,21 +14,12 @@ import { Thumb } from '@/features/inventory/ui';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
 import { Button } from '@/ui/controls';
-import { Badge, EmptyState } from '@/ui/feedback';
+import { Badge, EmptyState, Facts } from '@/ui/feedback';
 import { Card, Gap, HStack, IconButton, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
 
-function Line({ label, value, tone }: { label: string; value: string; tone?: 'warn' | 'danger' | 'faint' }) {
-  return (
-    <T variant="small" tone="soft">
-      {label}{' '}
-      <T variant="smallStrong" tone={tone ?? 'ink'}>
-        {value}
-      </T>
-    </T>
-  );
-}
+const SEVERITY: StockAlert[] = ['expired', 'empty', 'expiring', 'low', 'old-reconstitution'];
 
 export default function InventoryScreen() {
   const { c } = useTheme();
@@ -62,6 +54,16 @@ export default function InventoryScreen() {
     const meta = [item.vendor, item.batch].filter(Boolean).join(' · ');
     const empty = totalRemaining(item) <= 1e-9;
 
+    const top = [...flags].sort((a, b) => SEVERITY.indexOf(a) - SEVERITY.indexOf(b))[0];
+    const forecastText =
+      linked.length === 0
+        ? 'No active protocol'
+        : f.runsOutOn
+          ? `${f.dosesLeft !== null ? `${f.dosesLeft} doses · ` : ''}${format(f.runsOutOn, 'd MMM')}`
+          : f.dosesLeft !== null
+            ? `${f.dosesLeft} doses left`
+            : `${formatBase(totalRemaining(item), base.unit)} left`;
+
     return (
       <Card key={item.id} onPress={() => router.push(`/inventory/${item.id}`)} style={{ marginBottom: space.md }}>
         <HStack gap={space.md} style={{ alignItems: 'flex-start' }}>
@@ -70,40 +72,20 @@ export default function InventoryScreen() {
             <T variant="heading" numberOfLines={1}>
               {item.name}
             </T>
-            <T variant="small" tone="soft" numberOfLines={2}>
-              {itemSubtitle(item)}
+            <T variant="small" tone="faint" numberOfLines={2}>
+              {[itemSubtitle(item), meta].filter(Boolean).join(' · ')}
             </T>
-            {meta ? (
-              <T variant="small" tone="faint" numberOfLines={1}>
-                {meta}
-              </T>
-            ) : null}
           </View>
+          {top ? <Badge label={ALERT_LABEL[top]} tone={ALERT_TONE[top]} /> : null}
         </HStack>
-        {flags.length > 0 ? (
-          <HStack wrap style={{ marginTop: space.md }}>
-            {flags.map((a) => (
-              <Badge key={a} label={ALERT_LABEL[a]} tone={ALERT_TONE[a]} />
-            ))}
-          </HStack>
-        ) : null}
-        <View style={{ marginTop: space.md, gap: 2 }}>
-          <T variant="small" tone={empty ? 'danger' : 'ink'}>
-            {remainingSummary(item)}
-          </T>
-          {linked.length === 0 ? (
-            <Line label="Forecast" value="No active protocol linked" tone="faint" />
-          ) : f.runsOutOn ? (
-            <Line
-              label="Forecast"
-              value={`${f.dosesLeft !== null ? `${f.dosesLeft} doses · ` : ''}runs out ${format(f.runsOutOn, 'd MMM yyyy')}`}
-              tone={f.daysLeft !== null && f.daysLeft <= 7 ? 'warn' : undefined}
-            />
-          ) : (
-            <Line label="Forecast" value={f.dosesLeft !== null ? `${f.dosesLeft} doses left` : `${formatBase(totalRemaining(item), base.unit)} left`} />
-          )}
-          {cost ? <Line label="Cost" value={cost} /> : null}
-        </View>
+        <Facts
+          style={{ marginTop: space.sm }}
+          items={[
+            { label: 'Left', value: remainingSummary(item), tone: empty ? 'danger' : undefined },
+            { label: 'Runs out', value: forecastText, tone: f.daysLeft !== null && f.daysLeft <= 7 ? 'warn' : undefined },
+            ...(cost ? [{ label: 'Cost', value: cost }] : []),
+          ]}
+        />
       </Card>
     );
   };
@@ -121,7 +103,7 @@ export default function InventoryScreen() {
         <EmptyState
           icon={<Boxes size={22} color={c.accent} />}
           title="No inventory yet"
-          body="Add vials, pens or capsules to see concentration, doses left and when each runs out. Link them to protocols to deduct doses automatically."
+          body="Vials, pens or capsules: concentration, doses left and when each runs out."
           action="Add an item"
           onAction={() => router.push('/inventory/form')}
         />
@@ -129,7 +111,7 @@ export default function InventoryScreen() {
         <Section title={`${inventory.length} ${inventory.length === 1 ? 'item' : 'items'}`}>
           {sorted.map(card)}
           <Gap size={space.xs} />
-          <Button title="Add an item" kind="secondary" icon={<Plus size={18} color={c.ink} />} onPress={() => router.push('/inventory/form')} />
+          <Button title="Add an item" icon={<Plus size={18} color={c.accentInk} />} onPress={() => router.push('/inventory/form')} />
         </Section>
       )}
 
@@ -139,7 +121,7 @@ export default function InventoryScreen() {
             title="Syringes, swabs & water"
             subtitle={
               supplies.length === 0
-                ? 'Track consumables and deduct them with each injection.'
+                ? 'Deduct consumables with each injection'
                 : `${supplies.length} ${supplies.length === 1 ? 'item' : 'items'}${lowSupplies > 0 ? '' : ' · all stocked'}`
             }
             left={
