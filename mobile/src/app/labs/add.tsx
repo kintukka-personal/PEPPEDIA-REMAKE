@@ -1,14 +1,14 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Plus, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { BIOMARKER_BY_ID, BIOMARKERS, MARKER_GROUP_LABEL, rangeFor } from '@/data/biomarkers';
 import type { LabResult } from '@/domain/model';
-import { formatRange, GROUP_ORDER, normaliseQuery, parseRange } from '@/features/health/labs';
+import { formatRange, GROUP_ORDER, parseRange } from '@/features/health/labs';
 import { useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, SearchField, TextAction } from '@/ui/controls';
+import { Button, Field, MultiSelect, num, NumberField, TextAction } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { isValidDay, DateField } from '@/ui/pickers';
@@ -34,16 +34,9 @@ export default function AddLabs() {
   const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
   const [labName, setLabName] = useState('');
   const [rows, setRows] = useState<Draft[]>(initial);
-  const [picking, setPicking] = useState(initial.length === 0);
-  const [q, setQ] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const added = useMemo(() => new Set(rows.map((r) => r.markerId)), [rows]);
-  const groups = useMemo(() => {
-    const n = normaliseQuery(q);
-    const list = n ? BIOMARKERS.filter((b) => [b.name, b.id, MARKER_GROUP_LABEL[b.group]].some((s) => normaliseQuery(s).includes(n))) : BIOMARKERS;
-    return GROUP_ORDER.map((g) => ({ group: g, items: list.filter((b) => b.group === g) })).filter((g) => g.items.length > 0);
-  }, [q]);
 
   const toggle = (id: string) => setRows(added.has(id) ? rows.filter((r) => r.markerId !== id) : [...rows, blank(id)]);
   const patch = (id: string, p: Partial<Draft>) => setRows(rows.map((r) => (r.markerId === id ? { ...r, ...p } : r)));
@@ -82,6 +75,15 @@ export default function AddLabs() {
       </Section>
 
       <Section title="Results">
+        <MultiSelect
+          label="Markers"
+          title="Markers"
+          placeholder="Choose markers"
+          search="Search markers"
+          options={GROUP_ORDER.flatMap((g) => BIOMARKERS.filter((b) => b.group === g).map((b) => ({ value: b.id, label: b.name, group: MARKER_GROUP_LABEL[g], hint: b.unit })))}
+          selected={rows.map((r) => r.markerId)}
+          onChange={(ids) => setRows(ids.map((id) => rows.find((r) => r.markerId === id) ?? blank(id)))}
+        />
         {rows.map((r) => {
           const m = BIOMARKER_BY_ID[r.markerId];
           const typical = rangeFor(m, sex);
@@ -115,32 +117,6 @@ export default function AddLabs() {
           );
         })}
 
-        {picking ? (
-          <Card>
-            <SearchField value={q} onChangeText={setQ} placeholder="Search markers" style={{ marginBottom: space.md }} />
-            {groups.length === 0 ? (
-              <T tone="soft" style={{ marginBottom: space.md }}>
-                No marker matches “{q.trim()}”.
-              </T>
-            ) : (
-              groups.map(({ group, items }) => (
-                <View key={group} style={{ marginBottom: space.md }}>
-                  <T variant="micro" tone="faint" style={{ marginBottom: space.sm }}>
-                    {MARKER_GROUP_LABEL[group]}
-                  </T>
-                  <HStack wrap>
-                    {items.map((b) => (
-                      <Chip key={b.id} label={b.name} selected={added.has(b.id)} onPress={() => toggle(b.id)} />
-                    ))}
-                  </HStack>
-                </View>
-              ))
-            )}
-            {rows.length > 0 ? <Button title="Done" kind="secondary" onPress={() => setPicking(false)} /> : null}
-          </Card>
-        ) : (
-          <Button title="Add marker" kind="secondary" icon={<Plus size={16} color={c.ink} />} onPress={() => setPicking(true)} />
-        )}
       </Section>
 
       {error ? (

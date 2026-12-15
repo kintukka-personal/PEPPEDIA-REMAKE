@@ -10,7 +10,7 @@ import type { ProtocolSource, ProtocolTemplate, Route } from '@/data/types';
 import { formatAmount } from '@/domain/units';
 import { openLink } from '@/lib/links';
 import { nextColor, uid, useStore } from '@/store';
-import { Button, Segmented, tap, TileGroup } from '@/ui/controls';
+import { Button, Segmented, Select, tap } from '@/ui/controls';
 import { Badge, type BadgeTone } from '@/ui/feedback';
 import { Card, HStack } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -177,5 +177,5 @@ export function TemplateOption({ template: t, selected, onPress }: { template: P
 export function RouteChoice({ routes, value, onChange }: { routes: Route[]; value: Route; onChange: (r: Route) => void }) {
   const options = routes.map((r) => ({ value: r, label: ROUTE_SHORT[r] }));
   if (routes.length <= 3) return <Segmented value={value} onChange={onChange} options={options} style={{ marginBottom: space.md }} />;
-  return <TileGroup value={value} onChange={onChange} options={options} columns={Math.min(routes.length, 5)} />;
+  return <Select title="Route" value={value} onChange={onChange} options={routes.map((r) => ({ value: r, label: ROUTE_LABEL[r] }))} />;
 }

@@ -8,9 +8,9 @@ import { COMMON_SYMPTOMS, SCALE_LABELS } from '@/features/health/checkin';
 import { ScalePicker } from '@/features/health/components';
 import { dayLabel } from '@/lib/format';
 import { uid, useStore } from '@/store';
-import { Button, Chip, Field } from '@/ui/controls';
+import { Button, Field, MultiSelect } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
-import { HStack, Screen, Section } from '@/ui/layout';
+import { Screen, Section } from '@/ui/layout';
 import { DATE_RE } from '@/ui/pickers';
 import { T } from '@/ui/text';
 import { scaleColor } from '@/ui/charts';
@@ -39,23 +39,19 @@ export default function CheckIn() {
   const [energy, setEnergy] = useState<number | undefined>(existing?.energy);
   const [symptoms, setSymptoms] = useState<string[]>(existing?.symptoms ?? []);
   const [extra, setExtra] = useState<string[]>(() => (existing?.symptoms ?? []).filter((s) => !COMMON_SYMPTOMS.includes(s)));
-  const [custom, setCustom] = useState('');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const day = parseDay(date);
   const options = [...COMMON_SYMPTOMS, ...extra];
 
-  const toggle = (s: string) => setSymptoms(symptoms.includes(s) ? symptoms.filter((x) => x !== s) : [...symptoms, s]);
-
-  const addCustom = () => {
-    const name = tidy(custom);
+  const addCustom = (text: string) => {
+    const name = tidy(text);
     if (!name) return;
     const match = options.find((o) => o.toLowerCase() === name.toLowerCase());
     if (!match) setExtra([...extra, name]);
     const value = match ?? name;
     if (!symptoms.includes(value)) setSymptoms([...symptoms, value]);
-    setCustom('');
   };
 
   const save = () => {
@@ -87,7 +83,7 @@ export default function CheckIn() {
             {dayLabel(day)}
           </T>
           <T variant="small" tone="soft" style={{ marginTop: space.xs }}>
-            {symptoms.length ? `${symptoms.length} symptom${symptoms.length === 1 ? '' : 's'}` : 'No symptoms'}
+            {symptoms.length ? symptoms.slice(0, 2).join(', ') + (symptoms.length > 2 ? ` +${symptoms.length - 2}` : '') : 'No symptoms'}
           </T>
         </View>
         <View style={styles.ringWrap}>
@@ -106,27 +102,20 @@ export default function CheckIn() {
       </View>
 
       <Section title="Mind">
-        <T variant="smallStrong" tone="soft" style={{ marginBottom: space.sm }}>
-          Mood
-        </T>
         <ScalePicker label="Mood" value={mood} onChange={setMood} />
-        <T variant="smallStrong" tone="soft" style={{ marginTop: space.lg, marginBottom: space.sm }}>
-          Energy
-        </T>
         <ScalePicker label="Energy" value={energy} onChange={setEnergy} />
       </Section>
 
-      <Section title="Body" action={symptoms.length ? <T variant="small" tone="sky">{symptoms.length} selected</T> : undefined}>
-        <HStack wrap style={{ marginBottom: space.md }}>
-          {options.map((s) => (
-            <Chip key={s} label={s} selected={symptoms.includes(s)} onPress={() => toggle(s)} />
-          ))}
-        </HStack>
-        <Field
-          value={custom}
-          onChangeText={setCustom}
-          placeholder="Add another symptom"
-          suffix={<Button title="Add" kind="ghost" small onPress={addCustom} disabled={!custom.trim()} style={{ marginRight: -space.sm }} />}
+      <Section title="Body">
+        <MultiSelect
+          label="Symptoms"
+          title="Symptoms"
+          placeholder="None"
+          options={options.map((o) => ({ value: o, label: o }))}
+          selected={symptoms}
+          onChange={setSymptoms}
+          search="Search or add a symptom"
+          onCustom={addCustom}
         />
       </Section>
 

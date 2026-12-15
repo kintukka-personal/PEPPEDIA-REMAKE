@@ -9,38 +9,25 @@ import type { AmountUnit } from '@/domain/model';
 import { DATE_RE, isValidDay } from '@/domain/schedule';
 import { useStore } from '@/store';
 
-import { Field, SearchField, Segmented, tap } from './controls';
+import { Field, FieldButton, MultiSelect, SearchField, Segmented, Sheet, tap } from './controls';
 import { STATUS_LABEL, STATUS_TONE, Badge } from './feedback';
 import { T } from './text';
-import { radius, space, useTheme } from './theme';
+import { space, useTheme } from './theme';
 
-const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function DayPicker({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
-  const { c } = useTheme();
+  // Monday first, as people read a week.
+  const order = [1, 2, 3, 4, 5, 6, 0];
   return (
-    <View style={{ flexDirection: 'row', gap: 6, marginBottom: space.md }}>
-      {DAY_LETTERS.map((d, i) => {
-        const on = value.includes(i);
-        return (
-          <Pressable
-            key={i}
-            accessibilityRole="checkbox"
-            accessibilityLabel={DAY_NAMES[i]}
-            accessibilityState={{ checked: on }}
-            onPress={() => {
-              tap();
-              onChange(on ? value.filter((x) => x !== i) : [...value, i].sort());
-            }}
-            style={({ pressed }) => [styles.day, { backgroundColor: on ? c.accentSoft : c.surface, borderColor: on ? c.accent : c.border, borderWidth: on ? 1.5 : StyleSheet.hairlineWidth }, pressed && { opacity: 0.75 }]}>
-            <T variant="smallStrong" tone={on ? 'accent' : 'soft'}>
-              {d}
-            </T>
-          </Pressable>
-        );
-      })}
-    </View>
+    <MultiSelect
+      label="Days"
+      title="Days"
+      placeholder="Choose days"
+      options={order.map((i) => ({ value: String(i), label: DAY_NAMES[i] }))}
+      selected={value.map(String)}
+      onChange={(v) => onChange(v.map(Number).sort())}
+    />
   );
 }
 
@@ -48,7 +35,9 @@ export const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
 export { DATE_RE, isValidDay };
 
 export function TimeField({ label, value, onChange }: { label?: string; value: string; onChange: (s: string) => void }) {
-  return <Field label={label} value={value} onChangeText={onChange} placeholder="08:00" keyboardType="numbers-and-punctuation" error={value && !TIME_RE.test(value) ? 'Use 24-hour HH:MM' : undefined} />;
+  return (
+    <Field label={label} value={value} onChangeText={onChange} placeholder="08:00" keyboardType="numbers-and-punctuation" error={value && !TIME_RE.test(value) ? 'Use 24-hour HH:MM' : undefined} />
+  );
 }
 
 /** A quick-set link under a field: underlined when it matches the value. */
@@ -101,7 +90,7 @@ export function UnitPicker({ value, onChange, units = ['mcg', 'mg', 'iu'] }: { v
 }
 
 /** Search the library and pick a compound, or fall back to a custom name. */
-export function CompoundPicker({ onPick, onCustom }: { onPick: (c: Compound) => void; onCustom?: (name: string) => void }) {
+export function CompoundPicker({ onPick, onCustom, onCancel }: { onPick: (c: Compound) => void; onCustom?: (name: string) => void; onCancel?: () => void }) {
   const { c } = useTheme();
   const [q, setQ] = useState('');
   const bookmarks = useStore((s) => s.bookmarks);
@@ -116,48 +105,69 @@ export function CompoundPicker({ onPick, onCustom }: { onPick: (c: Compound) => 
       .map(({ x }) => x);
     return [...saved, ...rest].slice(0, 8);
   }, [q, bookmarks]);
+  const [open, setOpen] = useState(true);
+  const close = () => {
+    setOpen(false);
+    setQ('');
+  };
   return (
-    <View>
-      <SearchField value={q} onChangeText={setQ} placeholder="Search 50+ compounds" autoFocus style={{ marginBottom: space.md }} />
-      <View style={[styles.results, { borderColor: c.border, backgroundColor: c.surface }]}>
-        {results.map((r, i) => (
-          <Pressable
-            key={r.id}
-            onPress={() => {
-              tap();
-              onPick(r);
-            }}
-            style={({ pressed }) => [styles.result, i < results.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }, pressed && { opacity: 0.6 }]}>
-            <View style={{ flex: 1 }}>
-              <T variant="bodyStrong">{r.name}</T>
-              <T variant="small" tone="soft" numberOfLines={1}>
-                {CATEGORY_LABEL[r.category]}
-                {r.aliases.length ? ` · ${r.aliases.slice(0, 2).join(', ')}` : ''}
+    <>
+      <FieldButton placeholder="Choose a compound" onPress={() => setOpen(true)} style={{ marginBottom: space.md }} />
+      <Sheet
+        open={open}
+        onClose={() => {
+          close();
+          onCancel?.();
+        }}
+        title="Choose a compound">
+        <View>
+          <SearchField value={q} onChangeText={setQ} placeholder="Search 50+ compounds" autoFocus style={{ marginBottom: space.md }} />
+          <View>
+            {results.map((r, i) => (
+              <Pressable
+                key={r.id}
+                onPress={() => {
+                  tap();
+                  close();
+                  onPick(r);
+                }}
+                style={({ pressed }) => [styles.result, i < results.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }, pressed && { opacity: 0.6 }]}>
+                <View style={{ flex: 1 }}>
+                  <T variant="bodyStrong">{r.name}</T>
+                  <T variant="small" tone="soft" numberOfLines={1}>
+                    {CATEGORY_LABEL[r.category]}
+                    {r.aliases.length ? ` · ${r.aliases.slice(0, 2).join(', ')}` : ''}
+                  </T>
+                </View>
+                <Badge label={STATUS_LABEL[r.regulatory.status]} tone={STATUS_TONE[r.regulatory.status]} />
+              </Pressable>
+            ))}
+            {!results.length && !(onCustom && q.trim().length > 1) ? (
+              <T tone="faint" style={{ paddingVertical: space.md }}>
+                No matches
               </T>
-            </View>
-            <Badge label={STATUS_LABEL[r.regulatory.status]} tone={STATUS_TONE[r.regulatory.status]} />
-          </Pressable>
-        ))}
-        {!results.length && !(onCustom && q.trim().length > 1) ? (
-          <T tone="faint" style={{ paddingVertical: space.md }}>
-            No matches
-          </T>
-        ) : null}
-        {onCustom && q.trim().length > 1 ? (
-          <Pressable onPress={() => onCustom(q.trim())} style={[styles.result, { borderTopWidth: results.length ? StyleSheet.hairlineWidth : 0, borderTopColor: c.border }]}>
-            <T variant="bodyStrong" tone="accent">
-              Use “{q.trim()}” as a custom compound
-            </T>
-          </Pressable>
-        ) : null}
-      </View>
-    </View>
+            ) : null}
+            {onCustom && q.trim().length > 1 ? (
+              <Pressable
+                onPress={() => {
+                  const name = q.trim();
+                  close();
+                  onCustom(name);
+                }}
+                style={[styles.result, { borderTopWidth: results.length ? StyleSheet.hairlineWidth : 0, borderTopColor: c.border }]}>
+                <T variant="bodyStrong" tone="accent">
+                  Use “{q.trim()}” as a custom compound
+                </T>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </Sheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { flex: 1, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginTop: -2, marginBottom: space.md },
-  results: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingHorizontal: space.lg, marginBottom: space.md },
   result: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md },
 });

@@ -1,7 +1,6 @@
 import { format } from 'date-fns';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
 
 import { getCompound } from '@/data/library';
 import type { Compound } from '@/data/types';
@@ -12,7 +11,7 @@ import { useNow } from '@/lib/hooks';
 import { formatHours } from '@/lib/links';
 import { useStore } from '@/store';
 import { LevelsChart, type LevelSeries } from '@/ui/charts';
-import { Chip, RangeTabs } from '@/ui/controls';
+import { RangeTabs, Select } from '@/ui/controls';
 import { Dot, EmptyState, Facts } from '@/ui/feedback';
 import { Card, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -20,6 +19,7 @@ import { space, useTheme } from '@/ui/theme';
 
 type Range = '1' | '7' | '30' | '60';
 const DAY = 86_400_000;
+const ALL = '__all';
 
 interface Track {
   key: string;
@@ -99,12 +99,13 @@ export default function LevelsScreen() {
             ]}
             style={{ marginBottom: space.md }}
           />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginBottom: space.md }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
-            <Chip label="All (relative)" selected={!focus} onPress={() => setFocus(null)} />
-            {charted.map((t) => (
-              <Chip key={t.key} label={t.name} selected={focus === t.key} onPress={() => setFocus(t.key)} icon={<Dot color={t.color} size={8} />} />
-            ))}
-          </ScrollView>
+          <Select
+            label="Show"
+            title="Show levels for"
+            value={focus ?? ALL}
+            onChange={(v) => setFocus(v === ALL ? null : v)}
+            options={[{ value: ALL, label: 'All compounds (relative)' }, ...charted.map((t) => ({ value: t.key, label: t.name }))]}
+          />
           <Card style={{ marginBottom: space.xxl }}>
             <LevelsChart series={series} from={from} to={to} now={now.getTime()} normalize={!focus} unit={focus ? (shown[0]?.unit === 'iu' ? 'IU' : 'mg') : undefined} height={240} />
             <T variant="small" tone="faint" style={{ marginTop: space.sm }}>

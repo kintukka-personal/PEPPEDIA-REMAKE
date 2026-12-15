@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Droplet, Droplets, FlaskConical, ImagePlus, Pill, X } from 'lucide-react-native';
+import { ImagePlus, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { matchCompound } from '@/features/inventory/format';
 import { pickPhoto } from '@/features/inventory/photo';
 import { AmountInput, QuickChips, Thumb } from '@/features/inventory/ui';
 import { uid, useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, Segmented, TextAction, TileGroup } from '@/ui/controls';
+import { Button, Field, num, NumberField, Segmented, Select, TextAction } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker, DateField, isValidDay } from '@/ui/pickers';
@@ -270,11 +270,16 @@ export default function InventoryFormScreen() {
     <Screen modal title={existing ? 'Edit item' : 'New inventory item'} footer={<Button title={existing ? 'Save changes' : 'Add to inventory'} onPress={save} />}>
       {!existing && blendPresets.length ? (
         <Section title="Premixed blend">
-          <HStack wrap>
-            {blendPresets.map((t) => (
-              <Chip key={t.id} label={presetLabel(t)} onPress={() => applyBlend(t)} />
-            ))}
-          </HStack>
+          <Select
+            title="Premixed blend"
+            placeholder="Choose a vendor blend"
+            value={null}
+            onChange={(id) => {
+              const t = blendPresets.find((x) => x.id === id);
+              if (t) applyBlend(t);
+            }}
+            options={blendPresets.map((t) => ({ value: t.id, label: presetLabel(t) }))}
+          />
           <T variant="small" tone="faint">
             Fills every component; match it to your label.
           </T>
@@ -284,8 +289,7 @@ export default function InventoryFormScreen() {
       <Section title="Compound">
         {primary.picking ? (
           <>
-            <CompoundPicker onPick={onPick(0)} onCustom={onCustom(0)} />
-            {primary.name ? <TextAction title="Cancel" onPress={() => updateDraft(0, { picking: false })} style={{ alignSelf: 'center' }} /> : null}
+            <CompoundPicker onPick={onPick(0)} onCustom={onCustom(0)} onCancel={() => primary.name && updateDraft(0, { picking: false })} />
           </>
         ) : (
           <Card>
@@ -305,16 +309,17 @@ export default function InventoryFormScreen() {
       {!primary.picking && (
         <>
           <Section title="Form">
-            <TileGroup
+            <Select<typeof form>
+              title="Form"
               value={form}
               onChange={changeForm}
-              columns={4}
               options={[
-                { value: 'powder', label: 'Powder', icon: FlaskConical },
-                { value: 'solution', label: 'Solution', icon: Droplet },
-                { value: 'oil', label: 'Oil', icon: Droplets },
-                { value: 'oral', label: 'Oral', icon: Pill },
+                { value: 'powder', label: 'Powder', hint: 'Freeze-dried, mixed with water' },
+                { value: 'solution', label: 'Solution', hint: 'Ready to inject' },
+                { value: 'oil', label: 'Oil', hint: 'Oil-based injectable' },
+                { value: 'oral', label: 'Oral', hint: 'Capsules or tablets' },
               ]}
+              style={{ marginBottom: 0 }}
             />
             <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
               {FORM_HINT[form]}
@@ -353,7 +358,7 @@ export default function InventoryFormScreen() {
                     </Pressable>
                   </HStack>
                   {d.picking ? (
-                    <CompoundPicker onPick={onPick(i)} onCustom={onCustom(i)} />
+                    <CompoundPicker onPick={onPick(i)} onCustom={onCustom(i)} onCancel={() => d.name && updateDraft(i, { picking: false })} />
                   ) : (
                     <HStack style={{ justifyContent: 'space-between', marginBottom: space.sm }}>
                       <View style={{ flex: 1 }}>
@@ -418,9 +423,7 @@ export default function InventoryFormScreen() {
               hint={!nameTouched && suggested ? 'Suggested from the compound and amount.' : undefined}
             />
             {nameTouched && suggested && suggested !== name ? (
-              <View style={{ alignItems: 'flex-start' }}>
-                <Chip label={`Use “${suggested}”`} onPress={() => setNameTouched(false)} />
-              </View>
+              <TextAction title={`Use “${suggested}”`} tone="accent" onPress={() => setNameTouched(false)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
             ) : null}
           </Section>
 

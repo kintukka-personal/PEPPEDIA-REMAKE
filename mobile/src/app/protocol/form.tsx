@@ -1,23 +1,23 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Hand, Minus, Repeat, Sun, X } from 'lucide-react-native';
+import { Minus, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { getCompound } from '@/data/library';
-import { TEMPLATE_BY_ID, templatesFor } from '@/data/protocols';
+import { SOURCE_LABEL, TEMPLATE_BY_ID, templatesFor } from '@/data/protocols';
 import type { Compound, ProtocolTemplate, Route } from '@/data/types';
 import { doseInItemUnit } from '@/domain/inventory';
 import type { Amount, AmountUnit, Protocol, Schedule, SyringeId, TitrationStep } from '@/domain/model';
 import { isInjectable } from '@/domain/sites';
-import { RouteChoice, TemplateOption } from '@/features/protocols/components';
+import { RouteChoice } from '@/features/protocols/components';
 import { InlineConfirm } from '@/features/inventory/ui';
 import { draftFromMix, inventoryFromMix, mixFromDraft, withPrimary, type MixDraft } from '@/features/protocols/mix';
-import { doseScaleWarning, endDateFor, mixFromTemplate, protocolName } from '@/features/protocols/templates';
+import { doseScaleWarning, endDateFor, mixFromTemplate, protocolName, summaryLine } from '@/features/protocols/templates';
 import { VialSection } from '@/features/protocols/vial';
 import { requestReminderPermission } from '@/lib/notifications';
 import { nextColor, uid, useStore } from '@/store';
-import { Button, Field, num, NumberField, OptionList, TextAction, TileGroup, ToggleRow } from '@/ui/controls';
+import { Button, Field, num, NumberField, OptionList, Segmented, Select, TextAction, ToggleRow } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker, DateField, DayPicker, isValidDay, TIME_RE, TimeField, UnitPicker } from '@/ui/pickers';
@@ -236,6 +236,7 @@ export default function ProtocolForm() {
         {picking ? (
           <CompoundPicker
             onPick={pickCompound}
+            onCancel={() => name && setPicking(false)}
             onCustom={(n) => {
               setCompound(null);
               setTemplateId(undefined);
@@ -263,10 +264,17 @@ export default function ProtocolForm() {
         <>
           {templates.length > 0 ? (
             <Section title="Start from a protocol">
-              {templates.map((t) => (
-                <TemplateOption key={t.id} template={t} selected={templateId === t.id} onPress={() => applyTemplate(t)} />
-              ))}
-              <T variant="small" tone="faint">
+              <Select
+                title="Start from a protocol"
+                placeholder={`Choose one of ${templates.length}`}
+                value={templates.some((t) => t.id === templateId) ? (templateId ?? null) : null}
+                onChange={(id) => {
+                  const t = templates.find((x) => x.id === id);
+                  if (t) applyTemplate(t);
+                }}
+                options={templates.map((t) => ({ value: t.id, label: t.name, hint: `${SOURCE_LABEL[t.source]} · ${summaryLine(t)}` }))}
+              />
+              <T variant="small" tone="faint" style={{ marginTop: -space.xs }}>
                 Fills in everything below; adjust as you like.
               </T>
             </Section>
@@ -337,17 +345,17 @@ export default function ProtocolForm() {
           ) : null}
 
           <Section title="Schedule">
-            <TileGroup
+            <Select<typeof kind>
+              label="Repeats"
+              title="Repeats"
               value={kind}
               onChange={setKind}
-              columns={4}
               options={[
-                { value: 'daily', label: 'Daily', icon: Sun },
-                { value: 'weekdays', label: 'Days', icon: CalendarDays },
-                { value: 'everyNDays', label: 'Every N', icon: Repeat },
-                { value: 'asNeeded', label: 'As needed', icon: Hand },
+                { value: 'daily', label: 'Every day' },
+                { value: 'weekdays', label: 'On chosen days' },
+                { value: 'everyNDays', label: 'Every few days' },
+                { value: 'asNeeded', label: 'As needed', hint: 'No reminders' },
               ]}
-              style={{ marginBottom: space.lg }}
             />
             {kind === 'daily' ? (
               <View>
@@ -415,11 +423,15 @@ export default function ProtocolForm() {
 
           {existing ? (
             <Section title="Manage" style={{ marginTop: space.xl }}>
-              <HStack wrap>
-                {existing.status !== 'active' ? <Button title="Resume" kind="secondary" small onPress={() => (upsertProtocol({ ...existing, status: 'active' }), router.back())} /> : null}
-                {existing.status === 'active' ? <Button title="Pause" kind="secondary" small onPress={() => (upsertProtocol({ ...existing, status: 'paused' }), router.back())} /> : null}
-                {existing.status !== 'completed' ? <Button title="Mark complete" kind="secondary" small onPress={() => (upsertProtocol({ ...existing, status: 'completed', endDate: existing.endDate ?? format(new Date(), 'yyyy-MM-dd') }), router.back())} /> : null}
-              </HStack>
+              <Segmented<typeof existing.status>
+                value={existing.status}
+                onChange={(status) => upsertProtocol({ ...existing, status, ...(status === 'completed' ? { endDate: existing.endDate ?? format(new Date(), 'yyyy-MM-dd') } : {}) })}
+                options={[
+                  { value: 'active', label: 'Active' },
+                  { value: 'paused', label: 'Paused' },
+                  { value: 'completed', label: 'Done' },
+                ]}
+              />
               {confirmDelete ? (
                 <View style={{ marginTop: space.md }}>
                   <InlineConfirm

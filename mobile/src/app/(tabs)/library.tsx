@@ -7,11 +7,11 @@ import { CATEGORY_LABEL, COMPOUNDS, searchCompounds } from '@/data/library';
 import { PROTOCOL_TEMPLATES, stackTemplates } from '@/data/protocols';
 import type { Compound, CompoundCategory, EvidenceLevel, RegulatoryStatus } from '@/data/types';
 import { useStore } from '@/store';
-import { Chip, FilterMenu, SearchField, tap, TextAction } from '@/ui/controls';
+import { FilterMenu, SearchField, tap, TextAction } from '@/ui/controls';
 import { Badge, EmptyState, EvidenceMeter, STATUS_LABEL, STATUS_TONE } from '@/ui/feedback';
 import { Card, HStack, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
-import { radius, space, useTheme } from '@/ui/theme';
+import { space, useTheme } from '@/ui/theme';
 
 const CATEGORY_ORDER: CompoundCategory[] = ['metabolic', 'gh-axis', 'repair', 'immune', 'cognitive', 'longevity', 'sexual-health', 'hormone', 'skin'];
 const STATUSES: RegulatoryStatus[] = ['approved', 'investigational', 'unapproved'];
@@ -76,10 +76,10 @@ export default function LibraryScreen() {
       <View style={styles.filters}>
         <FilterMenu label="Category" options={catCounts} selected={cats} onChange={setCats} style={{ flex: 1 }} />
         <FilterMenu label="Status" options={statusCounts} selected={statuses} onChange={setStatuses} style={{ flex: 1 }} />
+        <FilterMenu label="More" options={[{ value: 'saved', label: 'Saved only', count: bookmarks.length }]} selected={saved ? ['saved'] : []} onChange={(v) => setSaved(v.includes('saved'))} style={{ flex: 0.8 }} />
       </View>
       <HStack style={{ justifyContent: 'space-between', marginBottom: space.lg }}>
         <HStack gap={space.sm}>
-          <Chip label="Saved" icon={<Bookmark size={14} color={saved ? c.accent : c.inkSoft} fill={saved ? c.accent : 'transparent'} />} selected={saved} onPress={() => setSaved(!saved)} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={sort === 'name' ? 'Sorted by name. Sort by evidence' : 'Sorted by evidence. Sort by name'}
@@ -87,9 +87,12 @@ export default function LibraryScreen() {
               tap();
               setSort(sort === 'name' ? 'evidence' : 'name');
             }}
-            style={({ pressed }) => [styles.sort, { borderColor: c.border, backgroundColor: c.surface }, pressed && { opacity: 0.7 }]}>
-            {sort === 'name' ? <ArrowDownAZ size={15} color={c.inkSoft} /> : <ArrowDownWideNarrow size={15} color={c.inkSoft} />}
-            <T variant="smallStrong">{sort === 'name' ? 'A–Z' : 'Evidence'}</T>
+            hitSlop={8}
+            style={({ pressed }) => [styles.sort, pressed && { opacity: 0.6 }]}>
+            {sort === 'name' ? <ArrowDownAZ size={15} color={c.inkFaint} /> : <ArrowDownWideNarrow size={15} color={c.inkFaint} />}
+            <T variant="smallStrong" tone="soft">
+              {sort === 'name' ? 'A–Z' : 'Evidence'}
+            </T>
           </Pressable>
         </HStack>
         <HStack gap={space.xs}>
@@ -147,6 +150,6 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
-  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

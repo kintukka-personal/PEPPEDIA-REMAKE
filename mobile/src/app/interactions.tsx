@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronDown, ChevronUp, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -10,7 +10,7 @@ import { checkStack, LEVEL_LABEL, LEVEL_ORDER, type StackItem } from '@/domain/i
 import { SourceBadge } from '@/features/protocols/components';
 import { summaryLine } from '@/features/protocols/templates';
 import { useStore } from '@/store';
-import { Chip, TextAction } from '@/ui/controls';
+import { TextAction } from '@/ui/controls';
 import { Badge, EmptyState, Facts, LEVEL_TONE } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { CompoundPicker } from '@/ui/pickers';
@@ -61,15 +61,20 @@ export default function InteractionsScreen() {
       </T>
 
       <Section title="Stack" action={<TextAction title={adding ? 'Done' : 'Try adding one'} tone="accent" onPress={() => setAdding(!adding)} />}>
-        <HStack wrap>
-          {stack.map((s) => {
-            const isExtra = !!s.compound && extra.some((e) => e.id === s.compound!.id);
-            return <Chip key={s.compound?.id ?? s.name} label={s.name} icon={isExtra ? <X size={12} color={c.ink} /> : undefined} onPress={isExtra ? () => setExtra(extra.filter((e) => e.id !== s.compound!.id)) : undefined} />;
-          })}
-        </HStack>
+        <T tone="soft">
+          {stack.map((s) => s.name).join(' · ') || 'No active protocols'}
+        </T>
+        {extra.length ? (
+          <HStack wrap gap={space.lg} style={{ marginTop: space.xs }}>
+            {extra.map((x) => (
+              <TextAction key={x.id} title={`Remove ${x.name}`} tone="danger" onPress={() => setExtra(extra.filter((e) => e.id !== x.id))} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+            ))}
+          </HStack>
+        ) : null}
         {adding ? (
           <View style={{ marginTop: space.md }}>
             <CompoundPicker
+              onCancel={() => setAdding(false)}
               onPick={(x) => {
                 setExtra([...extra, x]);
                 setAdding(false);

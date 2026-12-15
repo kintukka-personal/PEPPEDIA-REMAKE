@@ -6,7 +6,6 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { getCompound } from '@/data/library';
 import { askServer, offlineAnswer, type ChatMessage } from '@/lib/ask';
 import { useStore } from '@/store';
-import { Chip } from '@/ui/controls';
 import { Dot, Notice } from '@/ui/feedback';
 import { HStack, Screen } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -108,10 +107,16 @@ export default function AskScreen() {
                 {m.content}
               </T>
               {m.related?.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm }}>
-                  {m.related.map((id) => {
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, marginTop: space.sm }}>
+                  {m.related.slice(0, 3).map((id) => {
                     const cp = getCompound(id);
-                    return cp ? <Chip key={id} label={cp.name} onPress={() => router.push(`/compound/${id}`)} /> : null;
+                    return cp ? (
+                      <Pressable key={id} accessibilityRole="link" hitSlop={6} onPress={() => router.push(`/compound/${id}`)}>
+                        <T variant="smallStrong" tone="accent">
+                          {cp.name} →
+                        </T>
+                      </Pressable>
+                    ) : null;
                   })}
                 </View>
               ) : null}

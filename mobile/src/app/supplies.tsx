@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import type { Supply } from '@/domain/model';
 import { InlineConfirm, Stepper } from '@/features/inventory/ui';
 import { uid, useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, TextAction } from '@/ui/controls';
+import { Button, Field, num, NumberField, Select, TextAction } from '@/ui/controls';
 import { Badge, Dot, EmptyState, Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -184,11 +184,16 @@ export default function SuppliesScreen() {
       {showAdd ? (
         <Section title="Add a supply">
           <Card>
-            <HStack wrap style={{ marginBottom: space.md }}>
-              {PRESETS.filter((p) => !supplies.some((s) => s.name.toLowerCase() === p.name.toLowerCase())).map((p) => (
-                <Chip key={p.name} label={p.name} selected={draft.name === p.name} onPress={() => setDraft({ ...draft, name: p.name, perInjection: String(p.perInjection) })} />
-              ))}
-            </HStack>
+            {PRESETS.some((p) => !supplies.some((s) => s.name.toLowerCase() === p.name.toLowerCase())) ? (
+              <Select
+                label="Start from"
+                title="Common supplies"
+                placeholder="Choose a common supply"
+                value={PRESETS.some((p) => p.name === draft.name) ? draft.name : null}
+                onChange={(name) => setDraft({ ...draft, name, perInjection: String(PRESETS.find((p) => p.name === name)?.perInjection ?? 1) })}
+                options={PRESETS.filter((p) => !supplies.some((s) => s.name.toLowerCase() === p.name.toLowerCase())).map((p) => ({ value: p.name, label: p.name, hint: p.perInjection ? `${p.perInjection} per shot` : 'Not per shot' }))}
+              />
+            ) : null}
             <DraftFields draft={draft} onChange={setDraft} />
             {addError ? (
               <View style={{ marginBottom: space.md }}>

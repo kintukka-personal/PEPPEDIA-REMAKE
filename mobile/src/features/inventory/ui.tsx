@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import type { AmountUnit, InventoryForm, SyringeId } from '@/domain/model';
 import { SYRINGES, trim, UNITS_PER_ML } from '@/domain/units';
-import { Button, num, NumberField, Stops, TileGroup } from '@/ui/controls';
+import { Button, num, NumberField, PresetMenu, Select } from '@/ui/controls';
 import { Gap, HStack, IconButton } from '@/ui/layout';
 import { UnitPicker } from '@/ui/pickers';
 import { SyringeGauge } from '@/ui/syringe';
@@ -96,10 +96,11 @@ export function AmountInput({
   );
 }
 
-/** Preset values under a field, as equal stops on a scale. */
+/** Common values under a field: one quiet link that opens a short list. */
 export function QuickChips({ values, suffix, current, onPick, active = true }: { values: number[]; suffix: string; current: string; onPick: (s: string) => void; active?: boolean }) {
   const v = num(current);
-  return <Stops values={values} value={active && Number.isFinite(v) ? v : null} onChange={(x) => onPick(String(x))} format={(x) => `${x}${suffix === '×' ? '×' : ` ${suffix}`}`} label={suffix} />;
+  const unit = suffix === '×' ? '× a week' : suffix === 'u' ? 'units' : suffix;
+  return <PresetMenu values={values} value={active && Number.isFinite(v) ? v : null} onPick={(x) => onPick(String(x))} format={(x) => `${x} ${unit}`} title={suffix === '×' ? 'Common schedules' : 'Common amounts'} />;
 }
 
 /** Inline replacement for a confirm dialog (Alert does not work on web). */
@@ -145,21 +146,6 @@ export function DrawReadout({ volumeMl, syringe, active = true }: { volumeMl: nu
   );
 }
 
-const SYRINGE_TILE: Record<SyringeId, { label: string; sub: string }> = {
-  'u100-30': { label: '30', sub: 'units' },
-  'u100-50': { label: '50', sub: 'units' },
-  'u100-100': { label: '100', sub: 'units' },
-  'ml-1': { label: '1 mL', sub: 'syringe' },
-  'ml-3': { label: '3 mL', sub: 'syringe' },
-};
-
-export function SyringeChips({ value, onChange }: { value: SyringeId; onChange: (s: SyringeId) => void }) {
-  return (
-    <TileGroup
-      columns={5}
-      value={value}
-      onChange={onChange}
-      options={(Object.keys(SYRINGES) as SyringeId[]).map((id) => ({ value: id, label: SYRINGE_TILE[id].label, sub: SYRINGE_TILE[id].sub }))}
-    />
-  );
+export function SyringeChips({ value, onChange, label = 'Syringe' }: { value: SyringeId; onChange: (s: SyringeId) => void; label?: string }) {
+  return <Select<SyringeId> label={label} title="Syringe" value={value} onChange={onChange} options={(Object.keys(SYRINGES) as SyringeId[]).map((id) => ({ value: id, label: SYRINGES[id].label }))} />;
 }

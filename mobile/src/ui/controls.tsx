@@ -2,13 +2,13 @@
 // - The one main action on a screen is a teal pill (Button kind="primary"). It is the only round button.
 // - Every other button is a rounded rectangle (secondary, ghost, danger).
 // - The second choice beside a main action is muted text under it (TextAction).
-// - Choices: Segmented for 2–3 options, TileGroup for 4–8, Select for 9 or more.
-// - Values on a scale (water, vial size, units): Stops.
+// - Never lay a set of options out on the page. Choices: Segmented for 2–3 options; anything
+//   more is a field that opens a sheet: Select (one), MultiSelect (several), PresetMenu (common values).
 // - Time ranges: RangeTabs (underlined text). Screen sections: SectionTabs (dark track, icons).
 // - Filters: FilterMenu (a field that opens a checklist with counts).
 
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronDown, Search, X } from 'lucide-react-native';
+import { Check, ChevronDown, Plus, Search, X } from 'lucide-react-native';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -350,7 +350,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   );
 }
 
-function FieldButton({ label, value, placeholder, onPress, active, style }: { label?: string; value?: string; placeholder: string; onPress: () => void; active?: boolean; style?: ViewStyle }) {
+export function FieldButton({ label, value, placeholder, onPress, active, style }: { label?: string; value?: string; placeholder: string; onPress: () => void; active?: boolean; style?: ViewStyle }) {
   const { c } = useTheme();
   return (
     <View style={style}>
@@ -649,7 +649,152 @@ export function OptionList<V extends string>({ options, value, onChange, bare }:
   );
 }
 
+/** Several choices: a field that opens a checklist sheet, with optional search, groups and a custom entry. */
+export function MultiSelect<V extends string>({
+  label,
+  title,
+  options,
+  selected,
+  onChange,
+  placeholder = 'None',
+  search,
+  onCustom,
+  customLabel = 'Add',
+  style,
+}: {
+  label?: string;
+  title?: string;
+  options: { value: V; label: string; hint?: string; group?: string }[];
+  selected: V[];
+  onChange: (v: V[]) => void;
+  placeholder?: string;
+  search?: string;
+  onCustom?: (text: string) => void;
+  customLabel?: string;
+  style?: ViewStyle;
+}) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const names = options.filter((o) => selected.includes(o.value)).map((o) => o.label);
+  const shown = names.length === 0 ? undefined : names.length <= 2 ? names.join(', ') : `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
+  const needle = q.trim().toLowerCase();
+  const list = needle ? options.filter((o) => o.label.toLowerCase().includes(needle) || o.hint?.toLowerCase().includes(needle)) : options;
+  const exact = options.some((o) => o.label.toLowerCase() === needle);
+  const close = () => {
+    setOpen(false);
+    setQ('');
+  };
+  return (
+    <>
+      <FieldButton label={label} value={shown} placeholder={placeholder} active={names.length > 0} onPress={() => setOpen(true)} style={{ marginBottom: space.md, ...style }} />
+      <Sheet
+        open={open}
+        onClose={close}
+        title={title ?? label ?? 'Choose'}
+        footer={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <TextAction title="Clear" onPress={() => onChange([])} />
+            <Button title={selected.length ? `Done · ${selected.length}` : 'Done'} onPress={close} style={{ flex: 1 }} />
+          </View>
+        }>
+        {search || onCustom ? <SearchField value={q} onChangeText={setQ} placeholder={search ?? 'Search'} style={{ marginBottom: space.sm }} /> : null}
+        {onCustom && needle && !exact ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              tap();
+              onCustom(q.trim());
+              setQ('');
+            }}
+            style={[styles.option, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }]}>
+            <View style={[styles.check, { borderColor: c.accent }]}>
+              <Plus size={14} color={c.accent} strokeWidth={3} />
+            </View>
+            <T variant="bodyStrong" tone="accent" style={{ flex: 1 }} numberOfLines={1}>
+              {customLabel} “{q.trim()}”
+            </T>
+          </Pressable>
+        ) : null}
+        {list.map((o, i) => {
+          const on = selected.includes(o.value);
+          const head = o.group && o.group !== list[i - 1]?.group ? o.group : null;
+          return (
+            <View key={o.value}>
+              {head ? (
+                <T variant="micro" tone="faint" style={{ marginTop: space.md, marginBottom: 2 }}>
+                  {head}
+                </T>
+              ) : null}
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                onPress={() => {
+                  tap();
+                  onChange(on ? selected.filter((x) => x !== o.value) : [...selected, o.value]);
+                }}
+                style={({ pressed }) => [styles.option, i < list.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }, pressed && { opacity: 0.6 }]}>
+                <View style={[styles.check, { backgroundColor: on ? c.accent : 'transparent', borderColor: on ? c.accent : c.border }]}>{on ? <Check size={14} color={c.accentInk} strokeWidth={3} /> : null}</View>
+                <View style={{ flex: 1 }}>
+                  <T variant="bodyStrong">{o.label}</T>
+                  {o.hint ? (
+                    <T variant="small" tone="faint" numberOfLines={1}>
+                      {o.hint}
+                    </T>
+                  ) : null}
+                </View>
+              </Pressable>
+            </View>
+          );
+        })}
+        {list.length === 0 && !onCustom ? (
+          <T tone="faint" style={{ paddingVertical: space.md }}>
+            No matches
+          </T>
+        ) : null}
+      </Sheet>
+    </>
+  );
+}
+
+/** Common values for a field: one quiet link under it that opens a short list. */
+export function PresetMenu({ values, value, onPick, format = String, title = 'Common values' }: { values: number[]; value: number | null; onPick: (v: number) => void; format?: (v: number) => string; title?: string }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = value === null ? undefined : values.find((v) => Math.abs(v - value) < 1e-9);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        hitSlop={8}
+        onPress={() => {
+          tap();
+          setOpen(true);
+        }}
+        style={({ pressed }) => [styles.preset, pressed && { opacity: 0.6 }]}>
+        <T variant="smallStrong" tone={current !== undefined ? 'accent' : 'faint'}>
+          {title}
+        </T>
+        <ChevronDown size={14} color={current !== undefined ? c.accent : c.inkFaint} />
+      </Pressable>
+      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
+        <OptionList
+          bare
+          options={values.map((v) => ({ value: String(v), label: format(v) }))}
+          value={current !== undefined ? String(current) : ''}
+          onChange={(v) => {
+            onPick(Number(v));
+            setOpen(false);
+          }}
+        />
+      </Sheet>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  preset: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: -space.xs, marginBottom: space.md, paddingVertical: 4 },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

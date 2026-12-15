@@ -1,4 +1,5 @@
-import { ChevronRight, Smile, Trash2 } from 'lucide-react-native';
+import { ChevronRight, Smile, Trash2, X } from 'lucide-react-native';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { scaleColor } from '@/ui/charts';
@@ -35,39 +36,62 @@ export function ConfirmBar({ message, onCancel, onConfirm, confirmLabel = 'Delet
 }
 
 /** Five equal tiles for a 1–5 rating, coloured along the scale. Tapping the current value clears it. */
+/** A 1–5 scale as one track: tap or drag along it. The word on the right names the value. */
 export function ScalePicker({ value, onChange, label }: { value?: number; onChange: (v: number | undefined) => void; label: string }) {
   const { c } = useTheme();
+  const [width, setWidth] = useState(0);
+  const left = useRef(0);
+  const pick = (x: number) => {
+    if (!width) return;
+    const v = Math.max(1, Math.min(5, Math.round((x / width) * 4) + 1));
+    if (v !== value) {
+      tap();
+      onChange(v);
+    }
+  };
+  const col = value ? scaleColor(c, value) : c.border;
+  const pct = value ? ((value - 1) / 4) * 100 : 0;
   return (
-    <View style={styles.scale} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {SCALE_LABELS.map((name, i) => {
-        const v = i + 1;
-        const on = value === v;
-        const col = scaleColor(c, v);
-        return (
-          <Pressable
-            key={name}
-            accessibilityRole="radio"
-            accessibilityLabel={`${label}: ${name}`}
-            accessibilityState={{ checked: on }}
-            onPress={() => {
-              tap();
-              onChange(on ? undefined : v);
-            }}
-            style={({ pressed }) => [styles.scaleItem, pressed && { opacity: 0.7 }]}>
-            <View style={[styles.scaleTile, { backgroundColor: on ? col : c.surface, borderColor: on ? col : c.border }]}>
-              <View style={[styles.scaleBar, { backgroundColor: col, height: 6 + i * 4, opacity: on ? 0 : 0.85 }]} />
-              {on ? (
-                <T variant="bodyStrong" style={{ color: c.bg }}>
-                  {v}
-                </T>
-              ) : null}
-            </View>
-            <T variant="small" tone={on ? 'ink' : 'faint'} style={{ marginTop: 6, fontSize: 12 }} numberOfLines={1}>
-              {name}
-            </T>
-          </Pressable>
-        );
-      })}
+    <View style={{ marginBottom: space.lg }}>
+      <View style={styles.scaleHead}>
+        <T variant="bodyStrong">{label}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <T variant="bodyStrong" style={{ color: value ? col : c.inkFaint }}>
+            {value ? SCALE_LABELS[value - 1] : 'Not set'}
+          </T>
+          {value ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} hitSlop={8} onPress={() => onChange(undefined)}>
+              <X size={14} color={c.inkFaint} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      <View
+        accessibilityRole="adjustable"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 1, max: 5, now: value, text: value ? SCALE_LABELS[value - 1] : 'Not set' }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => onChange(Math.max(1, Math.min(5, (value ?? 3) + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => {
+          left.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+          pick(e.nativeEvent.locationX);
+        }}
+        onResponderMove={(e) => pick(e.nativeEvent.pageX - left.current)}
+        style={styles.track}>
+        <View pointerEvents="none" style={[styles.trackBar, { backgroundColor: c.surfaceAlt }]}>
+          {value ? <View style={[styles.trackFill, { width: `${pct}%`, backgroundColor: col }]} /> : null}
+        </View>
+        <View pointerEvents="none" style={styles.ticks}>
+          {SCALE_LABELS.map((n, i) => (
+            <View key={n} style={[styles.tick, { backgroundColor: value && i + 1 <= value ? col : c.border }]} />
+          ))}
+        </View>
+        {value ? <View pointerEvents="none" style={[styles.thumb, { left: `${pct}%`, backgroundColor: col, borderColor: c.bg }]} /> : null}
+      </View>
     </View>
   );
 }
@@ -130,8 +154,11 @@ const styles = StyleSheet.create({
   callIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   trash: { padding: 6, borderRadius: radius.sm },
   confirm: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, padding: space.sm, paddingLeft: space.md, borderRadius: radius.md, marginBottom: space.sm },
-  scale: { flexDirection: 'row', gap: 6 },
-  scaleItem: { flex: 1, alignItems: 'center' },
-  scaleTile: { alignSelf: 'stretch', height: 52, borderRadius: radius.sm + 2, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  scaleBar: { position: 'absolute', bottom: 10, width: 14, borderRadius: 3 },
+  scaleHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.sm },
+  track: { height: 32, justifyContent: 'center', marginHorizontal: 11 },
+  trackBar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  trackFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3 },
+  ticks: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between' },
+  tick: { width: 6, height: 6, borderRadius: 3 },
+  thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, borderWidth: 3 },
 });

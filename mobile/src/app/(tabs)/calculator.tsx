@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Boxes, ChevronDown, ChevronUp, Droplet, Droplets, FlaskConical, Layers, Plus, X } from 'lucide-react-native';
+import { Boxes, ChevronDown, ChevronUp, Plus, X } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -10,9 +10,9 @@ import { convertAmount, formatAmount, SYRINGES, trim, UNITS_PER_ML } from '@/dom
 import { unitsText } from '@/features/inventory/format';
 import { AmountInput, DrawReadout, QuickChips, SyringeChips } from '@/features/inventory/ui';
 import { useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField, Segmented, TileGroup } from '@/ui/controls';
+import { Button, Field, num, NumberField, Segmented, Select } from '@/ui/controls';
 import { Notice, Stat } from '@/ui/feedback';
-import { Card, Gap, HStack, IconButton, Screen, Section } from '@/ui/layout';
+import { Card, Gap, HStack, IconButton, Screen } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
 
@@ -115,16 +115,14 @@ function ReconstitutePanel({ syringe, picker, active }: PanelProps) {
   return (
     <>
       {mine.length ? (
-        <View style={{ marginBottom: space.lg }}>
-          <T variant="smallStrong" tone="soft" style={{ marginBottom: space.sm }}>
-            Fill from a protocol
-          </T>
-          <HStack wrap>
-            {mine.map((p) => (
-              <Chip key={p.id} label={`${p.name} · ${formatAmount(doseOn(p, new Date()))}`} onPress={() => fillFrom(p.id)} />
-            ))}
-          </HStack>
-        </View>
+        <Select
+          title="Fill from a protocol"
+          placeholder="Fill from a protocol"
+          value={null}
+          onChange={fillFrom}
+          options={mine.map((p) => ({ value: p.id, label: p.name, hint: formatAmount(doseOn(p, new Date())) }))}
+          style={{ marginBottom: space.lg }}
+        />
       ) : null}
       <AmountInput label="Powder in the vial" value={vial} onChangeText={setVial} unit={vialUnit} onUnit={setVialUnit} units={['mg', 'iu']} placeholder="Amount on the label" />
       <QuickChips
@@ -458,9 +456,9 @@ export default function CalculatorScreen() {
   const [syringe, setSyringe] = useState<SyringeId>(defaultSyringe);
 
   const picker = (
-    <Section title="Syringe">
+    <View style={{ marginTop: space.sm }}>
       <SyringeChips value={syringe} onChange={setSyringe} />
-    </Section>
+    </View>
   );
 
   return (
@@ -473,14 +471,16 @@ export default function CalculatorScreen() {
           <Boxes size={18} color={c.ink} />
         </IconButton>
       }>
-      <TileGroup
+      <Select<Mode>
+        label="What are you working with?"
+        title="Calculator"
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'reconstitute', label: 'Powder', sub: 'Add water', icon: FlaskConical },
-          { value: 'premixed', label: 'Pre-mixed', sub: 'Pen or vial', icon: Droplet },
-          { value: 'oil', label: 'Oil', sub: 'Weekly split', icon: Droplets },
-          { value: 'blend', label: 'Blend', sub: 'Several in one', icon: Layers },
+          { value: 'reconstitute', label: 'Powder vial', hint: 'Add water, then draw' },
+          { value: 'premixed', label: 'Pre-mixed pen or vial', hint: 'Already a liquid' },
+          { value: 'oil', label: 'Oil', hint: 'Split a weekly dose' },
+          { value: 'blend', label: 'Blend', hint: 'Several compounds in one vial' },
         ]}
         style={{ marginBottom: space.xl }}
       />

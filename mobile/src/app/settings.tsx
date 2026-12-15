@@ -10,7 +10,7 @@ import { remindersSupported, requestReminderPermission } from '@/lib/notificatio
 import { useStore } from '@/store';
 import { importData, resetAll } from '@/store/backup';
 import { buildSample } from '@/store/sample';
-import { Button, Field, Segmented, TextAction, TileGroup, ToggleRow } from '@/ui/controls';
+import { Button, Field, Segmented, Select, TextAction, ToggleRow } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { Card, HStack, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
@@ -35,16 +35,8 @@ export default function SettingsScreen() {
             <Segmented<WeightUnit> value={settings.weightUnit} onChange={(v) => update({ weightUnit: v })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} style={{ width: 140 }} />
           </HStack>
           <View>
-            <T variant="bodyStrong" style={{ marginBottom: space.sm }}>
-              Currency
-            </T>
-            <TileGroup columns={6} value={settings.currency} onChange={(v) => update({ currency: v })} options={CURRENCIES.map((cur) => ({ value: cur, label: cur }))} />
-          </View>
-          <View>
-            <T variant="bodyStrong" style={{ marginBottom: space.sm }}>
-              Default syringe
-            </T>
-            <SyringeChips value={settings.syringe} onChange={(v) => update({ syringe: v })} />
+            <Select label="Currency" title="Currency" value={settings.currency} onChange={(v) => update({ currency: v })} options={CURRENCIES.map((cur) => ({ value: cur, label: cur }))} />
+            <SyringeChips label="Default syringe" value={settings.syringe} onChange={(v) => update({ syringe: v })} />
           </View>
         </Card>
       </Section>

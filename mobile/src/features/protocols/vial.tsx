@@ -122,9 +122,6 @@ export function VialSection(p: VialSectionProps) {
         </>
       ) : null}
 
-      <T variant="smallStrong" tone="soft" style={{ marginBottom: space.sm }}>
-        Syringe
-      </T>
       <SyringeChips value={p.syringe} onChange={p.onSyringe} />
 
       {first ? (
