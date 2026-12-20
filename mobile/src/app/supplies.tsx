@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { Package, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { Supply } from '@/domain/model';
 import { InlineConfirm, Stepper } from '@/features/inventory/ui';
 import { uid, useStore } from '@/store';
-import { Button, Chip, Field, num, NumberField } from '@/ui/controls';
-import { Badge, EmptyState, Notice } from '@/ui/feedback';
+import { Button, Field, num, NumberField, Select, TextAction } from '@/ui/controls';
+import { Badge, Dot, EmptyState, Notice } from '@/ui/feedback';
 import { Card, HStack, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
@@ -103,14 +103,14 @@ export default function SuppliesScreen() {
 
   return (
     <Screen back title="Supplies">
-      <View style={{ marginBottom: space.xl }}>
-        <Notice>
-          {deductSupplies
-            ? 'Each injection you log takes the “per injection” amount off every supply below. Set it to 0 for things you don’t use up per shot.'
-            : 'Automatic deduction is off in Settings, so counts change only when you adjust them here.'}
-        </Notice>
-        {!deductSupplies ? <Button title="Open settings" kind="ghost" small onPress={() => router.push('/settings')} style={{ alignSelf: 'flex-start', marginTop: space.xs }} /> : null}
-      </View>
+      <Pressable onPress={() => router.push('/settings')} accessibilityRole="link" style={{ marginBottom: space.xl }}>
+        <HStack gap={space.sm}>
+          <Dot color={deductSupplies ? c.positive : c.inkFaint} size={7} />
+          <T variant="small" tone="faint" style={{ flexShrink: 1 }}>
+            {deductSupplies ? 'Deducted with each injection you log' : 'Auto-deduct is off · Settings'}
+          </T>
+        </HStack>
+      </Pressable>
 
       {supplies.length === 0 ? (
         <View style={{ marginBottom: space.xxl }}>
@@ -131,8 +131,8 @@ export default function SuppliesScreen() {
                       </T>
                       {low ? <Badge label={s.count === 0 ? 'Out' : 'Low'} tone={s.count === 0 ? 'danger' : 'warn'} /> : null}
                     </HStack>
-                    <T variant="small" tone="soft">
-                      Alert at {s.lowStockAt} · {s.perInjection > 0 ? `${s.perInjection} per injection` : 'not deducted per injection'}
+                    <T variant="small" tone="faint">
+                      Alert at {s.lowStockAt} · {s.perInjection > 0 ? `${s.perInjection} per shot` : 'not per shot'}
                     </T>
                   </View>
                   <Stepper value={s.count} onChange={(count) => upsertSupply({ ...s, count })} label={s.name} />
@@ -158,20 +158,21 @@ export default function SuppliesScreen() {
                         onCancel={() => setConfirmDelete(null)}
                       />
                     ) : (
-                      <HStack wrap>
-                        <Button title="Save" small onPress={() => saveEdit(s)} />
-                        <Button title="Cancel" kind="ghost" small onPress={() => setEditing(null)} />
-                        <View style={{ flex: 1 }} />
-                        <Button title="Delete" kind="danger" small onPress={() => setConfirmDelete(s.id)} />
-                      </HStack>
+                      <>
+                        <Button title="Save" kind="secondary" onPress={() => saveEdit(s)} />
+                        <HStack style={{ justifyContent: 'center', gap: space.xl, marginTop: space.sm }}>
+                          <TextAction title="Cancel" onPress={() => setEditing(null)} />
+                          <TextAction title="Delete" tone="danger" onPress={() => setConfirmDelete(s.id)} />
+                        </HStack>
+                      </>
                     )}
                   </View>
                 ) : (
-                  <HStack wrap style={{ marginTop: space.md }}>
-                    <Chip label="+10" onPress={() => upsertSupply({ ...s, count: s.count + 10 })} />
-                    <Chip label="+100" onPress={() => upsertSupply({ ...s, count: s.count + 100 })} />
+                  <HStack style={{ marginTop: space.md }}>
+                    <Button title="+10" kind="secondary" small onPress={() => upsertSupply({ ...s, count: s.count + 10 })} />
+                    <Button title="+100" kind="secondary" small onPress={() => upsertSupply({ ...s, count: s.count + 100 })} />
                     <View style={{ flex: 1 }} />
-                    <Button title="Edit" kind="ghost" small onPress={() => startEdit(s)} />
+                    <TextAction title="Edit" tone="accent" onPress={() => startEdit(s)} />
                   </HStack>
                 )}
               </Card>
@@ -183,36 +184,38 @@ export default function SuppliesScreen() {
       {showAdd ? (
         <Section title="Add a supply">
           <Card>
-            <HStack wrap style={{ marginBottom: space.md }}>
-              {PRESETS.filter((p) => !supplies.some((s) => s.name.toLowerCase() === p.name.toLowerCase())).map((p) => (
-                <Chip key={p.name} label={p.name} selected={draft.name === p.name} onPress={() => setDraft({ ...draft, name: p.name, perInjection: String(p.perInjection) })} />
-              ))}
-            </HStack>
+            {PRESETS.some((p) => !supplies.some((s) => s.name.toLowerCase() === p.name.toLowerCase())) ? (
+              <Select
+                label="Start from"
+                title="Common supplies"
+                placeholder="Choose a common supply"
+                value={PRESETS.some((p) => p.name === draft.name) ? draft.name : null}
+                onChange={(name) => setDraft({ ...draft, name, perInjection: String(PRESETS.find((p) => p.name === name)?.perInjection ?? 1) })}
+                options={PRESETS.filter((p) => !supplies.some((s) => s.name.toLowerCase() === p.name.toLowerCase())).map((p) => ({ value: p.name, label: p.name, hint: p.perInjection ? `${p.perInjection} per shot` : 'Not per shot' }))}
+              />
+            ) : null}
             <DraftFields draft={draft} onChange={setDraft} />
             {addError ? (
               <View style={{ marginBottom: space.md }}>
                 <Notice tone="danger">{addError}</Notice>
               </View>
             ) : null}
-            <HStack>
-              <Button title="Add supply" small icon={<Plus size={16} color={c.accentInk} />} onPress={add} />
-              {supplies.length > 0 ? (
-                <Button
-                  title="Cancel"
-                  kind="ghost"
-                  small
-                  onPress={() => {
-                    setAdding(false);
-                    setDraft(EMPTY);
-                    setAddError(null);
-                  }}
-                />
-              ) : null}
-            </HStack>
+            <Button title="Add supply" icon={<Plus size={16} color={c.accentInk} />} onPress={add} />
+            {supplies.length > 0 ? (
+              <TextAction
+                title="Cancel"
+                onPress={() => {
+                  setAdding(false);
+                  setDraft(EMPTY);
+                  setAddError(null);
+                }}
+                style={{ alignSelf: 'center', marginTop: space.sm }}
+              />
+            ) : null}
           </Card>
         </Section>
       ) : (
-        <Button title="Add a supply" kind="secondary" icon={<Plus size={18} color={c.ink} />} onPress={() => setAdding(true)} />
+        <Button title="Add a supply" icon={<Plus size={18} color={c.accentInk} />} onPress={() => setAdding(true)} />
       )}
     </Screen>
   );

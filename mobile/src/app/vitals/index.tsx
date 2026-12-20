@@ -1,8 +1,8 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Activity, Dumbbell, Flame, Footprints, HeartPulse, Moon, Percent, Plus, Route as RouteIcon, Ruler, Scale } from 'lucide-react-native';
-import { useMemo, useRef, useState, type ComponentType } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useMemo, useState, type ComponentType } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import type { VitalKind } from '@/domain/model';
 import { fromKg, toKg } from '@/domain/units';
@@ -11,14 +11,37 @@ import { dateLabel, dateTimeLabel, formatNumber } from '@/features/health/format
 import { mirrorDeleted } from '@/features/health/sync';
 import { changeOver, DAILY_TOTAL_KINDS, entriesOf, formatVital, formatVitalChange, isVitalKind, toDisplay, unitFor, VITAL_KINDS, VITAL_META, vitalAxis, type VitalChange } from '@/features/health/vitals';
 import { useStore } from '@/store';
-import { TrendChart } from '@/ui/charts';
-import { Button, Chip, num, NumberField } from '@/ui/controls';
-import { Dot, EmptyState, Stat } from '@/ui/feedback';
+import { RangeBand, TrendChart } from '@/ui/charts';
+import { Button, num, NumberField, RangeTabs, Select, TextAction } from '@/ui/controls';
+import { Badge, Dot, EmptyState, Stat } from '@/ui/feedback';
 import { Card, HStack, IconButton, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
 
 const PAGE = 30;
+type RangeKey = '30' | '90' | '365' | 'all';
+
+/** Typical adult ranges in storage units; values outside get a word. */
+interface Typical {
+  low: number;
+  high: number;
+  min: number;
+  max: number;
+  unit: string;
+  low2?: number;
+  high2?: number;
+}
+const TYPICAL: Partial<Record<VitalKind, Typical>> = {
+  restingHr: { low: 50, high: 100, min: 35, max: 120, unit: ' bpm' },
+  bloodPressure: { low: 90, high: 129, min: 70, max: 180, unit: ' systolic', low2: 60, high2: 79 },
+  sleep: { low: 7, high: 9, min: 3, max: 12, unit: ' h' },
+};
+
+function rangeWord(t: Typical, v: number, v2?: number): string | null {
+  if (v > t.high || (v2 !== undefined && t.high2 !== undefined && v2 > t.high2)) return 'High';
+  if (v < t.low || (v2 !== undefined && t.low2 !== undefined && v2 < t.low2)) return 'Low';
+  return null;
+}
 
 const ICON: Record<VitalKind, ComponentType<{ size?: number; color?: string }>> = {
   weight: Scale,
@@ -49,8 +72,7 @@ export default function VitalsScreen() {
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
   const [goalError, setGoalError] = useState<string | null>(null);
-  const chipsRef = useRef<ScrollViewInstance>(null);
-  const chipX = useRef<Partial<Record<VitalKind, number>>>({});
+  const [range, setRange] = useState<RangeKey>('90');
 
   const meta = VITAL_META[kind];
   const unit = unitFor(kind, weightUnit);
@@ -61,15 +83,21 @@ export default function VitalsScreen() {
   const latest = entries.length ? entries[entries.length - 1] : null;
   const week = useMemo(() => changeOver(entries, 7), [entries]);
   const month = useMemo(() => changeOver(entries, 30), [entries]);
-  const points = useMemo(() => entries.map((e) => ({ t: e.t, v: toDisplay(kind, e.value, weightUnit) })), [entries, kind, weightUnit]);
-  const points2 = useMemo(() => (kind === 'bloodPressure' ? entries.filter((e) => e.value2 !== undefined).map((e) => ({ t: e.t, v: e.value2! })) : undefined), [entries, kind]);
+  const inRange = useMemo(() => {
+    if (range === 'all' || !latest) return entries;
+    const since = latest.t - Number(range) * 86_400_000;
+    return entries.filter((e) => e.t >= since);
+  }, [entries, range, latest]);
+  const points = useMemo(() => inRange.map((e) => ({ t: e.t, v: toDisplay(kind, e.value, weightUnit) })), [inRange, kind, weightUnit]);
+  const points2 = useMemo(() => (kind === 'bloodPressure' ? inRange.filter((e) => e.value2 !== undefined).map((e) => ({ t: e.t, v: e.value2! })) : undefined), [inRange, kind]);
+  const typical = TYPICAL[kind];
+  const flag = latest && typical ? rangeWord(typical, latest.value, latest.value2) : null;
 
   const goal = kind === 'weight' && goalKg ? fromKg(goalKg, weightUnit) : undefined;
   const toGoal = goal !== undefined && latest ? toDisplay('weight', latest.value, weightUnit) - goal : null;
 
   const selectKind = (k: VitalKind) => {
     router.setParams({ kind: k });
-    chipsRef.current?.scrollTo({ x: Math.max(0, (chipX.current[k] ?? 0) - space.xxxl), animated: true });
     setConfirmId(null);
     setLimit(PAGE);
     setEditingGoal(false);
@@ -107,19 +135,7 @@ export default function VitalsScreen() {
           <Plus size={20} color={c.ink} />
         </IconButton>
       }>
-      <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipsContent}>
-        {VITAL_KINDS.map((k) => (
-          <View
-            key={k}
-            onLayout={(e) => {
-              const x = e.nativeEvent.layout.x;
-              chipX.current[k] = x;
-              if (k === kind && x > 0) chipsRef.current?.scrollTo({ x: Math.max(0, x - space.xxxl), animated: false });
-            }}>
-            <Chip label={VITAL_META[k].label} selected={k === kind} onPress={() => selectKind(k)} />
-          </View>
-        ))}
-      </ScrollView>
+      <Select<VitalKind> label="Metric" title="Choose a metric" value={kind} onChange={selectKind} options={VITAL_KINDS.map((k) => ({ value: k, label: VITAL_META[k].label }))} />
 
       {!latest ? (
         <EmptyState
@@ -133,7 +149,7 @@ export default function VitalsScreen() {
         <>
           <Card style={{ marginBottom: space.xxl }}>
             <HStack style={{ alignItems: 'flex-start' }}>
-              <Stat label="Latest" value={formatVital(latest, weightUnit)} unit={unit} sub={dateTimeLabel(new Date(latest.t))} />
+              <Stat label="Latest" value={formatVital(latest, weightUnit)} unit={unit} sub={dateTimeLabel(new Date(latest.t))} tone={flag ? 'warn' : undefined} />
               {goal !== undefined ? (
                 <Stat
                   label="Goal"
@@ -143,6 +159,18 @@ export default function VitalsScreen() {
                 />
               ) : null}
             </HStack>
+            {typical ? (
+              <View style={{ marginTop: space.md }}>
+                <RangeBand value={latest.value} low={typical.low} high={typical.high} min={typical.min} max={typical.max} />
+                <HStack style={{ justifyContent: 'space-between', marginTop: 2 }}>
+                  <T variant="small" tone="faint">
+                    Typical {typical.low}–{typical.high}
+                    {typical.unit}
+                  </T>
+                  {flag ? <Badge label={flag} tone="warn" /> : null}
+                </HStack>
+              </View>
+            ) : null}
             <View style={[styles.divider, { backgroundColor: c.border }]} />
             <HStack style={{ alignItems: 'flex-start' }}>
               {changeStat('7-day change', week, 7)}
@@ -150,6 +178,17 @@ export default function VitalsScreen() {
             </HStack>
           </Card>
 
+          <RangeTabs<RangeKey>
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: '30', label: '30D' },
+              { value: '90', label: '90D' },
+              { value: '365', label: '1Y' },
+              { value: 'all', label: 'All' },
+            ]}
+            style={{ marginBottom: space.md }}
+          />
           <Section
             title="Trend"
             action={
@@ -171,11 +210,11 @@ export default function VitalsScreen() {
               ) : undefined
             }>
             <Card style={{ paddingHorizontal: space.sm }}>
-              {entries.length >= 2 ? (
+              {points.length >= 2 ? (
                 <TrendChart points={points} points2={points2} goal={goal} formatValue={vitalAxis(kind)} />
               ) : (
                 <T tone="soft" center style={{ paddingVertical: space.xl, paddingHorizontal: space.md }}>
-                  Add another entry to see a trend.
+                  {entries.length >= 2 ? 'Not enough entries in this range.' : 'Add another entry to see a trend.'}
                 </T>
               )}
             </Card>
@@ -189,14 +228,13 @@ export default function VitalsScreen() {
             {editingGoal ? (
               <>
                 <NumberField label="Goal weight" value={goalDraft} onChangeText={setGoalDraft} suffix={weightUnit} error={goalError ?? undefined} autoFocus />
-                <HStack wrap>
-                  <Button title="Save goal" small onPress={saveGoal} />
-                  <Button title="Cancel" kind="secondary" small onPress={() => setEditingGoal(false)} />
+                <Button title="Save goal" kind="secondary" onPress={saveGoal} />
+                <HStack style={{ justifyContent: 'center', gap: space.xl, marginTop: space.sm }}>
+                  <TextAction title="Cancel" onPress={() => setEditingGoal(false)} />
                   {goalKg ? (
-                    <Button
+                    <TextAction
                       title="Remove goal"
-                      kind="ghost"
-                      small
+                      tone="danger"
                       onPress={() => {
                         updateSettings({ goalWeightKg: undefined });
                         setEditingGoal(false);
@@ -209,8 +247,8 @@ export default function VitalsScreen() {
               <HStack style={{ justifyContent: 'space-between' }}>
                 <View style={{ flex: 1 }}>
                   <T variant="bodyStrong">{goal !== undefined ? `${formatNumber(goal, 1)} ${weightUnit}` : 'No goal set'}</T>
-                  <T variant="small" tone="soft">
-                    {goal !== undefined ? 'Shown as a dashed line on the chart.' : 'Optional. Shown as a dashed line on the chart.'}
+                  <T variant="small" tone="faint">
+                    Dashed line on the chart
                   </T>
                 </View>
                 <Button title={goal !== undefined ? 'Edit' : 'Set goal'} kind="secondary" small onPress={startGoalEdit} />
@@ -251,14 +289,14 @@ export default function VitalsScreen() {
               </View>
             ))}
           </Card>
-          {newestFirst.length > limit ? <Button title={`Show more (${newestFirst.length - limit})`} kind="ghost" small onPress={() => setLimit(limit + PAGE)} style={{ alignSelf: 'center', marginTop: space.sm }} /> : null}
+          {newestFirst.length > limit ? <TextAction title={`Show ${Math.min(PAGE, newestFirst.length - limit)} more`} onPress={() => setLimit(limit + PAGE)} style={{ alignSelf: 'center', marginTop: space.md }} /> : null}
         </Section>
       ) : null}
 
       <HStack style={{ marginTop: latest ? 0 : space.xl, justifyContent: 'center' }}>
-        <Dot color={c.inkFaint} size={4} />
+        <Dot color={healthSync ? c.positive : c.inkFaint} size={6} />
         <T variant="small" tone="faint" style={{ flexShrink: 1 }}>
-          {healthSync ? 'Synced entries come from Health Connect, including Google Fit.' : 'Connect Google Fit through Health Connect in Settings to fill these in automatically.'}
+          {healthSync ? 'Synced from Health Connect' : 'Health Connect can fill these in · Settings'}
         </T>
       </HStack>
     </Screen>
@@ -266,7 +304,5 @@ export default function VitalsScreen() {
 }
 
 const styles = StyleSheet.create({
-  chips: { marginHorizontal: -space.lg, marginBottom: space.lg, flexGrow: 0 },
-  chipsContent: { paddingHorizontal: space.lg, gap: space.sm },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: space.md },
 });

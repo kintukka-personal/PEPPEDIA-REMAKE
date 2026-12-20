@@ -28,17 +28,24 @@ function toneColors(c: Palette, tone: BadgeTone) {
   }
 }
 
+/**
+ * A state: a coloured dot and a word, with no fill and no border. A neutral
+ * badge is a tag or fact, so it is plain text with no dot.
+ */
 export function Badge({ label, tone = 'neutral', style }: { label: string; tone?: BadgeTone; style?: ViewStyle }) {
   const { c } = useTheme();
   const t = toneColors(c, tone);
   return (
-    <View style={[styles.badge, { backgroundColor: t.bg }, style]}>
-      <T variant="smallStrong" style={{ color: t.fg, fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
+    <View style={[styles.badge, style]} accessibilityLabel={label}>
+      {tone !== 'neutral' ? <View style={[styles.badgeDot, { backgroundColor: t.fg }]} /> : null}
+      <T variant="smallStrong" style={{ color: tone === 'neutral' ? c.inkFaint : t.fg, fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
         {label}
       </T>
     </View>
   );
 }
+
+export const Status = Badge;
 
 export const LEVEL_TONE: Record<InteractionLevel, BadgeTone> = {
   avoid: 'danger',
@@ -88,16 +95,17 @@ export function EvidenceMeter({ level }: { level: EvidenceLevel }) {
   );
 }
 
+/** A callout: a thin coloured rule and an icon, no fill. */
 export function Notice({ children, tone = 'neutral', title }: { children: ReactNode; tone?: 'neutral' | 'warn' | 'danger'; title?: string }) {
   const { c } = useTheme();
   const t = toneColors(c, tone === 'neutral' ? 'neutral' : tone);
   const Icon = tone === 'neutral' ? Info : TriangleAlert;
   return (
-    <View style={[styles.notice, { backgroundColor: t.bg }]}>
-      <Icon size={18} color={t.fg} style={{ marginTop: 2 }} />
+    <View style={[styles.notice, { borderLeftColor: tone === 'neutral' ? c.border : t.fg, backgroundColor: tone === 'neutral' ? 'transparent' : t.bg }]}>
+      <Icon size={16} color={tone === 'neutral' ? c.inkFaint : t.fg} style={{ marginTop: 2 }} />
       <View style={{ flex: 1 }}>
         {title ? (
-          <T variant="smallStrong" style={{ color: t.fg, marginBottom: 2 }}>
+          <T variant="smallStrong" style={{ color: tone === 'neutral' ? c.ink : t.fg, marginBottom: 2 }}>
             {title}
           </T>
         ) : null}
@@ -116,8 +124,13 @@ export function Notice({ children, tone = 'neutral', title }: { children: ReactN
 export function EmptyState({ icon, title, body, action, onAction }: { icon?: ReactNode; title: string; body?: string; action?: string; onAction?: () => void }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.empty, { borderColor: c.border }]}>
-      {icon ? <View style={[styles.emptyIcon, { backgroundColor: c.accentSoft }]}>{icon}</View> : null}
+    <View style={[styles.empty, { backgroundColor: c.surface, borderColor: c.border }]}>
+      {icon ? (
+        <View style={[styles.emptyIcon, { backgroundColor: c.accentSoft }]}>
+          <View style={[styles.emptyHalo, { borderColor: c.accentSoft }]} />
+          {icon}
+        </View>
+      ) : null}
       <T variant="heading" center>
         {title}
       </T>
@@ -126,7 +139,7 @@ export function EmptyState({ icon, title, body, action, onAction }: { icon?: Rea
           {body}
         </T>
       ) : null}
-      {action && onAction ? <Button title={action} onPress={onAction} style={{ marginTop: space.lg }} small /> : null}
+      {action && onAction ? <Button title={action} onPress={onAction} style={{ marginTop: space.lg }} /> : null}
     </View>
   );
 }
@@ -150,13 +163,39 @@ export function Stat({ label, value, unit, sub, tone }: { label: string; value: 
   );
 }
 
+/** Facts: label on the left, value on the right, hairline between rows. */
+export function Facts({ items, style }: { items: { label: string; value: ReactNode; tone?: 'warn' | 'danger' | 'positive' | 'accent' }[]; style?: ViewStyle }) {
+  const { c } = useTheme();
+  return (
+    <View style={style}>
+      {items.map((it, i) => (
+        <View key={it.label} style={[styles.fact, i < items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border }]}>
+          <T variant="small" tone="faint" style={{ flexShrink: 0, maxWidth: '45%' }}>
+            {it.label}
+          </T>
+          {typeof it.value === 'string' ? (
+            <T variant="smallStrong" tone={it.tone ?? 'ink'} style={{ flex: 1, textAlign: 'right' }}>
+              {it.value}
+            </T>
+          ) : (
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>{it.value}</View>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function Dot({ color, size = 10 }: { color: string; size?: number }) {
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
 }
 
 const styles = StyleSheet.create({
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
-  notice: { flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.md },
-  empty: { alignItems: 'center', padding: space.xxl, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },
-  emptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: space.md },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  badgeDot: { width: 7, height: 7, borderRadius: 4 },
+  notice: { flexDirection: 'row', gap: space.sm, paddingVertical: space.sm + 2, paddingHorizontal: space.md, borderLeftWidth: 2, borderRadius: 4 },
+  empty: { alignItems: 'center', paddingVertical: space.xxxl, paddingHorizontal: space.xxl, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  emptyIcon: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg },
+  emptyHalo: { position: 'absolute', top: -6, left: -6, right: -6, bottom: -6, borderRadius: 20, borderWidth: 1 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm + 3 },
 });

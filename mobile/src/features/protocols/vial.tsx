@@ -82,7 +82,7 @@ export function VialSection(p: VialSectionProps) {
             onChange={(form) => p.onDraft({ ...p.draft, form })}
             options={[
               { value: 'powder', label: 'Powder + water' },
-              { value: 'liquid', label: 'Liquid (oil / solution)' },
+              { value: 'liquid', label: 'Liquid' },
             ]}
             style={{ marginBottom: space.lg }}
           />
@@ -122,9 +122,6 @@ export function VialSection(p: VialSectionProps) {
         </>
       ) : null}
 
-      <T variant="smallStrong" tone="soft" style={{ marginBottom: space.sm }}>
-        Syringe
-      </T>
       <SyringeChips value={p.syringe} onChange={p.onSyringe} />
 
       {first ? (

@@ -12,8 +12,8 @@ import { GROUP_ORDER, markerFor, rangeForResult, STATUS_BADGE } from '@/features
 import { useStore } from '@/store';
 import { Sparkline } from '@/ui/charts';
 import { Button } from '@/ui/controls';
-import { Badge, EmptyState, Notice, Stat } from '@/ui/feedback';
-import { Card, Gap, HStack, IconButton, Screen, Section } from '@/ui/layout';
+import { Badge, EmptyState, Stat } from '@/ui/feedback';
+import { Card, HStack, IconButton, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
 
@@ -61,26 +61,27 @@ export default function LabsScreen() {
             action="Add results"
             onAction={add}
           />
-          <Gap size={space.lg} />
-          <Notice>Reference ranges vary between labs; the range on your report takes precedence.</Notice>
         </>
       ) : (
         <>
-          <Card style={{ marginBottom: space.lg }}>
+          <Card style={{ marginBottom: space.xxl }}>
             <HStack style={{ alignItems: 'flex-start' }}>
               <Stat label="Markers" value={String(rows.length)} sub={lastDate ? `Latest ${format(parseDay(lastDate), 'd MMM yyyy')}` : undefined} />
-              <Stat label="Outside range" value={String(outside)} sub="Based on latest results" tone={outside > 0 ? 'warn' : undefined} />
+              <Stat label="Outside range" value={String(outside)} tone={outside > 0 ? 'warn' : 'positive'} />
             </HStack>
+            <View style={[styles.scale, { backgroundColor: c.surfaceAlt }]}>
+              {rows.map((r) => (
+                <View key={r.marker.id} style={{ flex: 1, backgroundColor: r.status === 'low' || r.status === 'high' ? c.warn : r.status === 'normal' ? c.positive : c.border }} />
+              ))}
+            </View>
           </Card>
-          <View style={{ marginBottom: space.xxl }}>
-            <Notice>Reference ranges vary between labs; the range on your report takes precedence.</Notice>
-          </View>
 
           {groups.map(({ group, rows: list }) => (
             <Section key={group} title={MARKER_GROUP_LABEL[group]}>
               <Card style={{ paddingVertical: 0 }}>
                 {list.map(({ marker, sorted, latest, status }, i) => {
                   const badge = STATUS_BADGE[status];
+                  const out = status === 'low' || status === 'high';
                   return (
                     <Pressable
                       key={marker.id}
@@ -104,7 +105,7 @@ export default function LabsScreen() {
                           </View>
                         ) : null}
                         <View style={styles.value}>
-                          <T variant="bodyStrong" tabular numberOfLines={1}>
+                          <T variant="bodyStrong" tabular numberOfLines={1} tone={out ? 'warn' : 'ink'}>
                             {trim(latest.value)}
                             {marker.unit ? (
                               <T variant="small" tone="soft">
@@ -113,7 +114,7 @@ export default function LabsScreen() {
                               </T>
                             ) : null}
                           </T>
-                          <Badge label={badge.label} tone={badge.tone} style={{ alignSelf: 'flex-end', marginTop: 4 }} />
+                          {out ? <Badge label={badge.label} tone={badge.tone} style={{ alignSelf: 'flex-end', marginTop: 4 }} /> : null}
                         </View>
                         <ChevronRight size={18} color={c.inkFaint} style={{ marginLeft: space.xs }} />
                       </View>
@@ -124,7 +125,10 @@ export default function LabsScreen() {
             </Section>
           ))}
 
-          <Button title="Add results" kind="secondary" icon={<Plus size={18} color={c.ink} />} onPress={add} />
+          <Button title="Add results" icon={<Plus size={18} color={c.accentInk} />} onPress={add} />
+          <T variant="small" tone="faint" center style={{ marginTop: space.md }}>
+            The range on your lab report takes precedence
+          </T>
         </>
       )}
     </Screen>
@@ -134,4 +138,5 @@ export default function LabsScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md },
   value: { alignItems: 'flex-end', marginLeft: space.sm, maxWidth: 150 },
+  scale: { flexDirection: 'row', gap: 2, height: 6, borderRadius: 3, overflow: 'hidden', marginTop: space.md },
 });

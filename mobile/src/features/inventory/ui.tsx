@@ -5,14 +5,14 @@ import { View } from 'react-native';
 
 import type { AmountUnit, InventoryForm, SyringeId } from '@/domain/model';
 import { SYRINGES, trim, UNITS_PER_ML } from '@/domain/units';
-import { Button, Chip, num, NumberField } from '@/ui/controls';
+import { Button, num, NumberField, PresetMenu, Select } from '@/ui/controls';
 import { Gap, HStack, IconButton } from '@/ui/layout';
 import { UnitPicker } from '@/ui/pickers';
 import { SyringeGauge } from '@/ui/syringe';
 import { T } from '@/ui/text';
 import { radius, space, useTheme } from '@/ui/theme';
 
-import { SYRINGE_SHORT, unitsText } from './format';
+import { unitsText } from './format';
 
 export function Thumb({ uri, form, size = 44 }: { uri?: string; form: InventoryForm; size?: number }) {
   const { c } = useTheme();
@@ -96,15 +96,11 @@ export function AmountInput({
   );
 }
 
-/** Row of preset values under a field. */
+/** Common values under a field: one quiet link that opens a short list. */
 export function QuickChips({ values, suffix, current, onPick, active = true }: { values: number[]; suffix: string; current: string; onPick: (s: string) => void; active?: boolean }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md }}>
-      {values.map((v) => (
-        <Chip key={v} label={`${v} ${suffix}`} selected={active && num(current) === v} onPress={() => onPick(String(v))} />
-      ))}
-    </View>
-  );
+  const v = num(current);
+  const unit = suffix === '×' ? '× a week' : suffix === 'u' ? 'units' : suffix;
+  return <PresetMenu values={values} value={active && Number.isFinite(v) ? v : null} onPick={(x) => onPick(String(x))} format={(x) => `${x} ${unit}`} title={suffix === '×' ? 'Common schedules' : 'Common amounts'} />;
 }
 
 /** Inline replacement for a confirm dialog (Alert does not work on web). */
@@ -117,7 +113,7 @@ export function InlineConfirm({ message, confirm, onConfirm, onCancel, danger = 
       </T>
       {children}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <Button title={confirm} kind={danger ? 'danger' : 'primary'} small onPress={onConfirm} style={danger ? { backgroundColor: c.surface } : undefined} />
+        <Button title={confirm} kind={danger ? 'danger' : 'secondary'} small onPress={onConfirm} style={danger ? { backgroundColor: c.surface } : undefined} />
         <Button title="Cancel" kind="ghost" small onPress={onCancel} />
       </View>
     </View>
@@ -150,12 +146,6 @@ export function DrawReadout({ volumeMl, syringe, active = true }: { volumeMl: nu
   );
 }
 
-export function SyringeChips({ value, onChange }: { value: SyringeId; onChange: (s: SyringeId) => void }) {
-  return (
-    <HStack wrap>
-      {(Object.keys(SYRINGES) as SyringeId[]).map((id) => (
-        <Chip key={id} label={SYRINGE_SHORT[id]} selected={value === id} onPress={() => onChange(id)} />
-      ))}
-    </HStack>
-  );
+export function SyringeChips({ value, onChange, label = 'Syringe' }: { value: SyringeId; onChange: (s: SyringeId) => void; label?: string }) {
+  return <Select<SyringeId> label={label} title="Syringe" value={value} onChange={onChange} options={(Object.keys(SYRINGES) as SyringeId[]).map((id) => ({ value: id, label: SYRINGES[id].label }))} />;
 }

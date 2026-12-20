@@ -1,7 +1,6 @@
 import { format } from 'date-fns';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
 
 import { getCompound } from '@/data/library';
 import type { Compound } from '@/data/types';
@@ -12,14 +11,15 @@ import { useNow } from '@/lib/hooks';
 import { formatHours } from '@/lib/links';
 import { useStore } from '@/store';
 import { LevelsChart, type LevelSeries } from '@/ui/charts';
-import { Chip, Segmented } from '@/ui/controls';
-import { Dot, EmptyState, Notice } from '@/ui/feedback';
+import { RangeTabs, Select } from '@/ui/controls';
+import { Dot, EmptyState, Facts } from '@/ui/feedback';
 import { Card, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
 
 type Range = '1' | '7' | '30' | '60';
 const DAY = 86_400_000;
+const ALL = '__all';
 
 interface Track {
   key: string;
@@ -88,27 +88,28 @@ export default function LevelsScreen() {
         <EmptyState title="Nothing to chart yet" body="Levels appear once you log doses of a compound with reliable human half-life data." action="Log a dose" onAction={() => router.push('/log')} />
       ) : (
         <>
-          <Segmented
+          <RangeTabs
             value={range}
             onChange={setRange}
             options={[
-              { value: '1', label: '24 h' },
-              { value: '7', label: '7 d' },
-              { value: '30', label: '30 d' },
-              { value: '60', label: '60 d' },
+              { value: '1', label: '24H' },
+              { value: '7', label: '7D' },
+              { value: '30', label: '30D' },
+              { value: '60', label: '60D' },
             ]}
             style={{ marginBottom: space.md }}
           />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg, marginBottom: space.md }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
-            <Chip label="All (relative)" selected={!focus} onPress={() => setFocus(null)} />
-            {charted.map((t) => (
-              <Chip key={t.key} label={t.name} selected={focus === t.key} onPress={() => setFocus(t.key)} icon={<Dot color={t.color} size={8} />} />
-            ))}
-          </ScrollView>
+          <Select
+            label="Show"
+            title="Show levels for"
+            value={focus ?? ALL}
+            onChange={(v) => setFocus(v === ALL ? null : v)}
+            options={[{ value: ALL, label: 'All compounds (relative)' }, ...charted.map((t) => ({ value: t.key, label: t.name }))]}
+          />
           <Card style={{ marginBottom: space.xxl }}>
             <LevelsChart series={series} from={from} to={to} now={now.getTime()} normalize={!focus} unit={focus ? (shown[0]?.unit === 'iu' ? 'IU' : 'mg') : undefined} height={240} />
             <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
-              {focus ? 'Estimated amount in the body.' : 'Each compound scaled to its own peak so different units fit one chart.'} Solid = logged, dashed = scheduled.
+              {focus ? 'Amount in the body' : 'Each scaled to its own peak'} · solid logged · dashed scheduled
             </T>
           </Card>
 
@@ -149,16 +150,15 @@ export default function LevelsScreen() {
         </Section>
       ) : null}
 
-      <Notice title="How the estimate works">
-        <View style={{ gap: 6 }}>
-          <T variant="small" tone="soft">
-            A one-compartment model with first-order elimination, using published human half-lives. Where a time-to-peak is known, absorption is modelled (Bateman function); otherwise each dose is an instant bolus.
-          </T>
-          <T variant="small" tone="soft">
-            Bioavailability is assumed to be 100 %, and individual metabolism varies widely. These are illustrations, not measurements; only a blood test measures levels.
-          </T>
-        </View>
-      </Notice>
+      <Facts
+        style={{ marginTop: space.lg }}
+        items={[
+          { label: 'Model', value: 'One compartment, first-order' },
+          { label: 'Absorption', value: 'Bateman where time-to-peak is known' },
+          { label: 'Bioavailability', value: 'Assumed 100 %' },
+          { label: 'Measured by', value: 'Only a blood test', tone: 'warn' },
+        ]}
+      />
     </Screen>
   );
 }

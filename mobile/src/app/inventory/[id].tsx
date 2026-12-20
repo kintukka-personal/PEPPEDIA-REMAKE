@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { getCompound } from '@/data/library';
-import { alerts, ALERT_LABEL, concentration, costPerDose, drawFor, forecast, monthlyCost, perVial, primary, totalRemaining } from '@/domain/inventory';
+import { alerts, ALERT_LABEL, concentration, costPerDose, drawFor, forecast, monthlyCost, perVial, primary, totalRemaining, type StockAlert } from '@/domain/inventory';
 import type { InventoryItem } from '@/domain/model';
 import { describeSchedule, doseOn, parseDay } from '@/domain/schedule';
 import { formatAmount, formatMoney, toBase, trim, UNITS_PER_ML } from '@/domain/units';
@@ -14,8 +14,8 @@ import { InlineConfirm, Meter, QuickChips, Stepper, Thumb } from '@/features/inv
 import { relativeDays } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/store';
-import { Button, num, NumberField } from '@/ui/controls';
-import { Badge, Dot, EmptyState, Notice, Stat } from '@/ui/feedback';
+import { Button, num, NumberField, TextAction } from '@/ui/controls';
+import { Badge, Dot, EmptyState, Facts, Notice, Stat } from '@/ui/feedback';
 import { Card, HStack, IconButton, Row, Screen, Section } from '@/ui/layout';
 import { T } from '@/ui/text';
 import { space, useTheme } from '@/ui/theme';
@@ -36,16 +36,7 @@ function concStat(item: InventoryItem): { value: string; unit: string; sub: stri
   return conc < 1 ? { value: trim(conc * 1000, 1), unit: 'mcg/mL', sub: perUnit } : { value: trim(conc, 3), unit: 'mg/mL', sub: `${trim(conc * 1000, 1)} mcg/mL · ${perUnit}` };
 }
 
-function KV({ label, value, tone }: { label: string; value: string; tone?: 'warn' | 'danger' }) {
-  return (
-    <HStack style={{ justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 6 }} gap={space.md}>
-      <T tone="soft">{label}</T>
-      <T variant="bodyStrong" tone={tone ?? 'ink'} style={{ flexShrink: 1, textAlign: 'right' }}>
-        {value}
-      </T>
-    </HStack>
-  );
-}
+const SEVERITY: StockAlert[] = ['expired', 'empty', 'expiring', 'low', 'old-reconstitution'];
 
 export default function InventoryDetailScreen() {
   const { c } = useTheme();
@@ -84,6 +75,7 @@ export default function InventoryDetailScreen() {
   const active = linked.filter((p) => p.status === 'active');
   const f = forecast(item, active, now);
   const flags = alerts(item, now);
+  const top = [...flags].sort((a, b) => SEVERITY.indexOf(a) - SEVERITY.indexOf(b))[0];
   const conc = concStat(item);
   const concValue = concentration(item);
   const oral = item.form === 'oral';
@@ -156,13 +148,7 @@ export default function InventoryDetailScreen() {
               {meta}
             </T>
           ) : null}
-          {flags.length > 0 ? (
-            <HStack wrap style={{ marginTop: space.sm }}>
-              {flags.map((a) => (
-                <Badge key={a} label={ALERT_LABEL[a]} tone={ALERT_TONE[a]} />
-              ))}
-            </HStack>
-          ) : null}
+          {top ? <Badge label={ALERT_LABEL[top]} tone={ALERT_TONE[top]} style={{ marginTop: space.sm }} /> : null}
         </View>
       </HStack>
 
@@ -178,14 +164,10 @@ export default function InventoryDetailScreen() {
               </HStack>
             ) : powder ? (
               <Notice title={open ? 'Set the water volume' : 'No vial open'}>
-                {open
-                  ? 'Enter how much bacteriostatic water is in the open vial to see its concentration and draw volumes.'
-                  : item.unopened > 0
-                    ? 'Open a vial and enter the water you add to see its concentration and draw volumes.'
-                    : 'There are no sealed vials to open. Add stock below first.'}
+                {open ? 'Enter the water in the open vial to get concentration and draws.' : item.unopened > 0 ? 'Open a vial and enter the water you add.' : 'No sealed vials. Add stock below first.'}
               </Notice>
             ) : (
-              <Notice title="Vial volume missing">Edit the item and add the liquid volume per vial to see its concentration.</Notice>
+              <Notice title="Vial volume missing">Add the liquid volume per vial to get its concentration.</Notice>
             )}
 
             {conc && item.components.length > 1 && mixVolume ? (
@@ -220,15 +202,13 @@ export default function InventoryDetailScreen() {
               </View>
             ) : null}
 
-            <HStack wrap style={{ marginTop: space.lg }}>
-              <Button title="Open a new vial" kind={panel === 'open' ? 'primary' : 'secondary'} small disabled={item.unopened < 1} onPress={() => showPanel('open')} />
-              {powder && open && open.remaining > 1e-9 ? (
-                <Button title={open.diluentMl ? 'Change water volume' : 'Set water volume'} kind="ghost" small onPress={() => showPanel('diluent')} />
-              ) : null}
+            <HStack wrap style={{ marginTop: space.lg, justifyContent: 'space-between' }}>
+              <Button title="Open a new vial" kind="secondary" small disabled={item.unopened < 1} onPress={() => showPanel('open')} />
+              {powder && open && open.remaining > 1e-9 ? <TextAction title={open.diluentMl ? 'Change water' : 'Set water volume'} tone="accent" onPress={() => showPanel('diluent')} /> : null}
             </HStack>
             {item.unopened < 1 && (conc || !powder) ? (
               <T variant="small" tone="faint" style={{ marginTop: space.xs }}>
-                No sealed vials left to open.
+                No sealed vials left
               </T>
             ) : null}
 
@@ -264,8 +244,8 @@ export default function InventoryDetailScreen() {
           <HStack style={{ justifyContent: 'space-between' }} gap={space.md}>
             <View style={{ flex: 1 }}>
               <T variant="bodyStrong">{oral ? 'Units in stock' : 'Sealed vials'}</T>
-              <T variant="small" tone="soft">
-                {formatBase(totalRemaining(item), base.unit)} in total · alert at {item.lowStockAt} or fewer
+              <T variant="small" tone="faint">
+                {formatBase(totalRemaining(item), base.unit)} in total · alert at {item.lowStockAt}
               </T>
             </View>
             <Stepper value={item.unopened} onChange={(n) => upsertInventory({ ...item, unopened: n })} label={oral ? 'units in stock' : 'sealed vials'} />
@@ -276,7 +256,7 @@ export default function InventoryDetailScreen() {
       <Section title="Forecast & cost">
         <Card>
           {active.length === 0 ? (
-            <T tone="soft">No active protocol draws from this item, so there is nothing to forecast.</T>
+            <T tone="faint">No active protocol draws from this item</T>
           ) : (
             <HStack gap={space.lg} style={{ alignItems: 'flex-start' }}>
               <Stat label="Doses left" value={f.dosesLeft !== null ? String(f.dosesLeft) : '—'} sub={f.perDay > 0 ? `${formatBase(f.perDay * 7, base.unit)} per week` : undefined} />
@@ -299,8 +279,8 @@ export default function InventoryDetailScreen() {
               <Stat label="Per 30 days" value={monthly !== null ? formatMoney(monthly, currency) : '—'} sub={monthly === null ? 'Needs a scheduled protocol' : undefined} />
             </HStack>
           ) : (
-            <T variant="small" tone="soft">
-              Add a price per vial to see cost per dose and per month.
+            <T variant="small" tone="faint">
+              Add a price to get cost per dose
             </T>
           )}
         </Card>
@@ -308,7 +288,7 @@ export default function InventoryDetailScreen() {
 
       <Section title="Protocols using it">
         {linked.length === 0 ? (
-          <T tone="soft">None. Choose this item under Inventory when you create or edit a protocol, and doses you log are deducted here.</T>
+          <T tone="faint">None yet. Pick this item in a protocol to deduct doses here.</T>
         ) : (
           <Card style={{ paddingVertical: space.xs }}>
             {linked.map((p, i) => {
@@ -340,7 +320,7 @@ export default function InventoryDetailScreen() {
 
       <Section title="Recent doses from it">
         {recent.length === 0 ? (
-          <T tone="soft">No doses logged from this item yet.</T>
+          <T tone="faint">No doses logged from it yet</T>
         ) : (
           <Card style={{ paddingVertical: space.xs }}>
             {recent.map((l, i) => (
@@ -357,26 +337,26 @@ export default function InventoryDetailScreen() {
       </Section>
 
       <Section title="Details">
-        <Card style={{ paddingVertical: space.sm }}>
-          {expiry ? (
-            <KV
-              label="Expires"
-              value={`${format(expiry, 'd MMM yyyy')} · ${relativeDays(expiry, now)}`}
-              tone={flags.includes('expired') ? 'danger' : flags.includes('expiring') ? 'warn' : undefined}
-            />
-          ) : (
-            <KV label="Expires" value="Not recorded" />
-          )}
-          {item.purchasedAt ? <KV label="Purchased" value={format(parseDay(item.purchasedAt), 'd MMM yyyy')} /> : null}
-          {item.pricePerVial !== undefined ? <KV label={oral ? 'Price per unit' : 'Price per vial'} value={formatMoney(item.pricePerVial, currency)} /> : null}
-          {item.vendor ? <KV label="Vendor" value={item.vendor} /> : null}
-          {item.batch ? <KV label="Batch" value={item.batch} /> : null}
-          <KV label="Added" value={format(new Date(item.createdAt), 'd MMM yyyy')} />
+        <Card style={{ paddingVertical: space.xs }}>
+          <Facts
+            items={[
+              {
+                label: 'Expires',
+                value: expiry ? `${format(expiry, 'd MMM yyyy')} · ${relativeDays(expiry, now)}` : 'Not recorded',
+                tone: flags.includes('expired') ? 'danger' : flags.includes('expiring') ? 'warn' : undefined,
+              },
+              ...(item.purchasedAt ? [{ label: 'Purchased', value: format(parseDay(item.purchasedAt), 'd MMM yyyy') }] : []),
+              ...(item.pricePerVial !== undefined ? [{ label: oral ? 'Price per unit' : 'Price per vial', value: formatMoney(item.pricePerVial, currency) }] : []),
+              ...(item.vendor ? [{ label: 'Vendor', value: item.vendor }] : []),
+              ...(item.batch ? [{ label: 'Batch', value: item.batch }] : []),
+              { label: 'Added', value: format(new Date(item.createdAt), 'd MMM yyyy') },
+            ]}
+          />
         </Card>
         {compound?.storage ? (
-          <View style={{ marginTop: space.md }}>
-            <Notice title="Storage (library)">{compound.storage}</Notice>
-          </View>
+          <T variant="small" tone="faint" style={{ marginTop: space.sm }}>
+            Storage · {compound.storage}
+          </T>
         ) : null}
       </Section>
 
@@ -389,10 +369,8 @@ export default function InventoryDetailScreen() {
       ) : null}
 
       <Section title="Manage">
-        <HStack wrap>
-          <Button title="Edit" kind="secondary" small icon={<Pencil size={15} color={c.ink} />} onPress={() => router.push({ pathname: '/inventory/form', params: { id: item.id } })} />
-          <Button title="Delete" kind="danger" small onPress={() => showPanel('delete')} />
-        </HStack>
+        <Button title="Edit item" kind="secondary" icon={<Pencil size={15} color={c.ink} />} onPress={() => router.push({ pathname: '/inventory/form', params: { id: item.id } })} />
+        <TextAction title="Delete item" tone="danger" onPress={() => showPanel('delete')} style={{ alignSelf: 'center', marginTop: space.sm }} />
         {panel === 'delete' ? (
           <View style={{ marginTop: space.md }}>
             <InlineConfirm
